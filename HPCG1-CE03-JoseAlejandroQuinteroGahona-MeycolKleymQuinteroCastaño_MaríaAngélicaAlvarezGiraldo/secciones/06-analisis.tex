@@ -1,0 +1,44 @@
+\section{Análisis de resultados}
+
+\textit{[Pendiente de completar con los datos del cluster. Esta sección contiene el marco del análisis y la interpretación esperable; los números concretos se incorporan al terminar el barrido en el cluster.]}
+
+\subsection{Qué se espera y por qué}
+
+La consigna anticipa una \textbf{desaceleración}, y el mecanismo se puede anticipar antes de tener los números, a partir de tres hechos medidos en los casos de estudio anteriores.
+
+\textbf{El kernel está limitado por la memoria, no por el cálculo.} En el caso de estudio 2 se midió con Cachegrind que el acceso a $B$ por columna produce una tasa de fallo de caché L1 del 22.4\%. Eso significa que la mayor parte del tiempo no se gasta en multiplicar, sino en traer datos de la RAM. Un programa limitado por la memoria \emph{no} gana nada al repartirse entre varios procesadores: añadir procesos no aumenta el ancho de banda de memoria disponible, solo reparte un cuello de botella que ya existía.
+
+\textbf{En memoria distribuida cada proceso tiene su propia caché.} En el caso de estudio 2, con OpenMP sobre memoria compartida, los doce hilos compartían la misma caché L3 de 12\,MiB. En el cluster, cada nodo tiene la suya, y además el acceso a los datos de otros nodos tiene que atravesar la red. El paralelismo deja de ser gratis: lo que antes era un acierto de caché se convierte en un mensaje.
+
+\textbf{La comunicación crece con \(P\), mientras el cómputo se reparte.} El volumen de red es $O(P \cdot N^2)$ por el \texttt{Bcast} de $B$, mientras que el trabajo de cada proceso es $O(N^3 / P)$. La razón entre datos movidos y operaciones realizadas es
+
+\[
+\frac{P \cdot N^2 \cdot 4 \text{ bytes}}{N^3 / P \text{ operaciones}}
+= \frac{4 P^2}{N}
+\]
+
+que \emph{crece} con $P$ y \emph{decrece} con $N$. Es decir: cuantos más procesos y más chico el problema, peor es el balance. Ese es el sentido en el que la escala asintótica del algoritmo $O(N^3)$ juega a favor de la paralelización, pero el problema finito y la comunicación real la anulan.
+
+\subsection{La asimetría entre \(A\) y \(B\)}
+
+El reparto de $A$ es eficiente: cada proceso recibe $1/P$ de la matriz, así que el volumen total de la red es el de una sola matriz. El de $B$ no: cada proceso necesita \emph{todas} las columnas de $B$, porque cada celda de su bloque de $C$ suma sobre una columna completa de $B$.
+
+Eso significa que el \texttt{Bcast} es la única operación cuyo volumen crece con $P$, y con $N = 4000$ son 64\,MB que viajan completos a cada uno de los $P-1$ demás procesos. Con $P = 8$ son 448\,MB, casi siete veces más que la propia matriz.
+
+\subsection{Qué distingue este caso del caso de estudio 2}
+
+En el caso de estudio 2, OpenMP sobre memoria compartida dio un speedup de 4.54$\times$ con 8 hilos para $N = 4000$, y la explicación fue que el kernel estaba limitado por la caché compartida. Aquí la misma explicación opera en sentido contrario: al pasar a memoria distribuida, la caché deja de ser compartida y la red introduce una latencia que no existía.
+
+Por eso es razonable esperar que el speedup con MPI sea \emph{menor} que el de OpenMP en el mismo equipo, y que la diferencia crezca con $P$ (más procesos significan más copias de $B$ travelling). Si las mediciones confirman ese orden, la explicación queda establecida por medición y no por suposición.
+
+\subsection{La variable que decide: el balance entre cómputo y red}
+
+Con la instrumentación de la sección 3 se puede medir directamente qué porcentaje del tiempo se va en cada etapa. La hipótesis que la experimento debe poner a prueba es:
+
+\begin{itemize}
+    \item Para $N$ chicos, el tiempo de comunicación domina y el speedup es menor que 1.
+    \item Para $N$ grandes, el cómputo domina y el speedup se acerca al ideal, aunque sin alcanzarlo.
+    \item El \texttt{Bcast} es la etapa más cara de las tres, y su peso relativo crece con $P$.
+\end{itemize}
+
+Si el comportamiento medido coincide con estas tres predicciones, la causa de la desaceleración está identificada con evidencia.

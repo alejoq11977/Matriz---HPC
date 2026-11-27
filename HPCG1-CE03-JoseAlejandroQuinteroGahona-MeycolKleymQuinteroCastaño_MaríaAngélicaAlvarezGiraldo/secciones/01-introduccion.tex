@@ -1,0 +1,28 @@
+\section{Introducción y objetivos}
+
+\subsection*{Qué se hizo}
+
+Este documento presenta el caso de estudio 3 de la materia de Computación de Alto Rendimiento (HPC). La consigna pide tomar el código \textbf{secuencial} de multiplicación de matrices y obtener una versión concurrente en una \textbf{arquitectura de memoria distribuida} usando \textbf{MPI}, con comunicaciones colectivas.
+
+El punto de partida es el mismo programa de los casos de estudio anteriores, pero deliberadamente en su versión \emph{sin optimizaciones}: ni flags agresivos de compilación, ni kernel transpuesto. La consigna es explícita al respecto, y la razón es que la pregunta que hay que responder solo aparece si el código es el crudo.
+
+La versión paralela reparte las filas de la matriz entre los procesos con \texttt{MPI\_Scatter}, difunde la matriz completa $B$ con \texttt{MPI\_Bcast} y reúne el resultado con \texttt{MPI\_Gather}. Todo el intercambio de datos se hace con \textbf{comunicaciones colectivas}, sin una sola operación punto a punto.
+
+\subsection*{La pregunta que guía el trabajo}
+
+El enunciado advierte que el resultado \emph{esperado} es el contrario de lo habitual: en lugar de una aceleración, lo esperable es una \textbf{desaceleración}. Y no da la solución: esa es justamente la parte del trabajo que corresponde descubrir.
+
+La pregunta es por qué. La respuesta corta, que se desarrolla en la sección de análisis, es que el kernel clásico de multiplicación de matrices está limitado por la \textbf{memoria} y no por el cálculo, y que en una arquitectura de memoria distribuida cada proceso tiene su propia jerarquía de caché: multiplicar el número de procesos no multiplica el ancho de banda de memoria disponible, y en cambio sí multiplica la cantidad de datos que hay que mover por la red.
+
+\subsection*{Objetivos}
+
+\begin{itemize}
+    \item Implementar la versión concurrente con MPI usando comunicaciones colectivas, a partir del código secuencial sin optimizar.
+    \item Verificar que el resultado numérico es \textbf{idéntico} al de la implementación secuencial de referencia, para cualquier cantidad de procesos.
+    \item Medir el desempeño en el cluster, separando el tiempo de cómputo del tiempo de comunicación, para poder explicar el comportamiento observado.
+    \item Analizar las causas del resultado y contrastarlo con lo medido en el caso de estudio 2, donde el mismo kernel se paralelizó con OpenMP en memoria compartida.
+\end{itemize}
+
+\subsection*{Organización}
+
+La sección 2 presenta el modelo del algoritmo y el de la partición. La 3 describe las comunicaciones colectivas utilizadas y la implementación. La 4 expone el diseño experimental. La 5 muestra los resultados, la 6 los analiza y la 7 cierra con las conclusiones.

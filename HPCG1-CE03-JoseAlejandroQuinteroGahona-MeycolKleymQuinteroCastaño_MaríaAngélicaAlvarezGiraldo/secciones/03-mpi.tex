@@ -1,0 +1,72 @@
+\section{Implementación con MPI}
+
+\subsection{Las tres comunicaciones colectivas}
+
+Toda la transferencia de datos se hace con colectivas, que son las operaciones que MPI implementa de forma optimizada para el envío de mensajes. No se usa ninguna operación punto a punto.
+
+\begin{center}
+\begin{tabular}{|l|p{4.2cm}|p{8cm}|}
+\hline
+\textbf{Operación} & \textbf{Función MPI} & \textbf{Papel en el algoritmo} \\
+\hline
+Repartir $A$ & \texttt{MPI\_Scatterv} &
+El raíz envía a cada proceso su bloque de filas de $A$ \\
+Difundir $B$ & \texttt{MPI\_Bcast} &
+El raíz envía la matriz $B$ completa a todos \\
+Reunir $C$ & \texttt{MPI\_Gatherv} &
+Cada proceso envía su bloque de filas de $C$ al raíz \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Por qué \texttt{Scatterv} y \texttt{Gatherv} en lugar de las formas simples}
+
+La clase presentó \texttt{MPI\_Scatter} y \texttt{MPI\_Gather}, que reparten y reunen bloques \emph{contiguos} de igual tamaño. La forma general \texttt{v} (con \emph{counts} y \emph{displacements}) es la que hace falta aquí por dos razones concretas:
+
+\begin{enumerate}
+    \item \textbf{\(N\) no siempre es divisible por \(P\).} Con la partición que reparte el resto, los procesos no tienen todos el mismo número de filas. \texttt{MPI\_Scatter} exige que el bloque sea idéntico en todos, lo que obligaría a exigir $N \bmod P = 0$. Con \texttt{Scatterv} se admite cualquier $N$.
+
+    \item \textbf{El bloque de $C$ no vuelve al final de la matriz en orden de rango.} \texttt{MPI\_Gather} concatena los bloques siguiendo el orden de los rangos, pero el bloque del rango $r$ debe terminar en las filas $[\text{inicio}_r, \text{inicio}_r + f_r)$ de la matriz $C$ completa. Cuando los procesos tienen distinto número de filas, esas posiciones \emph{no} coinciden con el orden por rango, y el resultado quedaría mal colocado. \texttt{MPI\_Gatherv} con un desplazamiento por rango coloca cada bloque en su sitio.
+\end{enumerate}
+
+Ambas formas son la misma operación colectiva: la versión \texttt{v} es la generalización que admite particiones desiguales.
+
+\subsection{El reparto de filas y su correspondencia}
+
+El reparto de filas se calcula de forma independiente en cada proceso, porque solo depende de $N$, del número de procesos y del rango. El raíz necesita además el vector completo, que construye para configurar el \texttt{Scatterv} y el \texttt{Gatherv}:
+
+\begin{verbatim}
+filas_base = N / size;
+filas_extra = N % size;
+inicio_r = r * filas_base + (r < filas_extra ? r : filas_extra);
+f_r      = filas_base + (r < filas_extra ? 1 : 0);
+\end{verbatim}
+
+Nótese que el desplazamiento de \emph{recepción} de $C$ (\texttt{recvdispls}) no coincide con el de \emph{envío} de $A$ (\texttt{displs}) cuando hay filas de más: es precisamente el detalle que hace necesaria la forma \texttt{v} del \texttt{Gather}.
+
+\subsection{La instrumentación}
+
+Para poder explicar el resultado (una desaceleración esperada) es indispensable poder distinguir \emph{dónde} se va el tiempo. El programa mide por separado las cuatro etapas:
+
+\begin{center}
+\begin{tabular}{|l|p{8.5cm}|}
+\hline
+\textbf{Etapa} & \textbf{Qué mide} \\
+\hline
+\texttt{t\_scatter} & Desde el inicio hasta que cada proceso tiene su bloque de $A$ \\
+\texttt{t\_bcast} & La difusión de la matriz $B$ completa \\
+\texttt{t\_compute} & El cálculo local del bloque de filas de $C$ \\
+\texttt{t\_gather} & La recolección de los bloques de $C$ \\
+\texttt{t\_total} & La fase paralela completa \\
+\texttt{bytes} & Los bytes que atraviesan la red, contados desde el raíz \\
+\hline
+\end{tabular}
+\end{center}
+
+Cada etapa se cronometra en cada proceso con \texttt{MPI\_Wtime}, y se reporta el \textbf{máximo} entre todos, porque lo que cuenta es cuándo termina el proceso más lento de cada etapa.
+
+\subsection{Validación de correctitud}
+
+Un método que devuelve un resultado numérico incorrecto no sirve ni para el benchmark ni para la explicación. El programa calcula un \emph{checksum} (suma ponderada tipo FNV-1a) de la matriz $C$ completa, que cambia si una sola celda está mal. Además, el script de medición compara la matriz $C$ que produce el programa MPI, elemento a elemento, contra la implementación de referencia secuencial (\texttt{experiments/verify\_ref}), y \textbf{no mide tiempos si la validación falla}.
+
+La validación se ejecuta con $N = 10$ y con la misma semilla, para todas las cantidades de procesos. Es importante que $N = 10$ \emph{no} sea divisible por $P$: eso ejercita justamente el caso en el que el reparto de filas es desigual y donde un \texttt{Gather} mal implementado colocaría los bloques en posición incorrecta.

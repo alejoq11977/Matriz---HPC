@@ -1,0 +1,31 @@
+\section{Conclusiones}
+
+\subsection*{Logros}
+
+\begin{itemize}
+    \item \textbf{La versión MPI se implementó con las tres comunicaciones colectivas} que exige el enunciado: \texttt{MPI\_Scatterv} para repartir $A$, \texttt{MPI\_Bcast} para difundir $B$ y \texttt{MPI\_Gatherv} para reunir $C$, sin una sola operación punto a punto.
+    \item \textbf{El resultado numérico es idéntico al de la implementación secuencial}, verificado elemento a elemento contra la referencia para cada cantidad de procesos, incluido el caso en que $N$ no es divisible por $P$.
+    \item \textbf{El programa se instrumentó por etapas}, lo que permite distinguir el costo de cómputo del costo de comunicación, que es lo que hace falta para explicar el resultado en lugar de describirlo.
+    \item \textbf{Todo el proceso es reproducible con un solo comando} en el cluster (\texttt{experiments/cluster/run\_cluster.sh}), desde la compilación hasta la generación de las tablas y las gráficas.
+\end{itemize}
+
+\subsection*{Hallazgos}
+
+\textit{[Pendiente de completar con los datos del cluster.]}
+
+\subsection*{Limitaciones}
+
+\begin{itemize}
+    \item El cluster del laboratorio usa instancias \texttt{t3.micro}, con 2 vCPU y 1\,GB de RAM cada una. Son máquinas muy modestas y con red de baja latencia comparada con un datacenter real, de modo que los números no son extrapolables a un clúster de producción.
+    \item La partición es solo por filas. Una partición en dos dimensiones, que reparte también las columnas de $B$ entre los procesos, reduce el volumen de la comunicación pero requiere una transposición de $B$ o un algoritmo de multiplicación distinto; no seufló en este trabajo.
+    \item El número de repeticiones (5) es menor que en los casos anteriores (10), por la limitación de tiempo de la sesión de laboratorio.
+    \item La máquina virtual donde se validó el código antes de subirlo al cluster es distinta de las del cluster, de modo que las cifras de esa validación solo sirven como prueba de correctitud, no como resultado de desempeño.
+\end{itemize}
+
+\subsection*{Trabajo futuro}
+
+\begin{itemize}
+    \item Repetir el barrido con más repeticiones y con un número de procesos mayor (hasta los nueve que admite el cluster), para observar dónde se satura el sistema.
+    \item Probar la partición en dos dimensiones con transposición previa de $B$, y comparar el volumen de comunicación resultante.
+    \item Medir el ancho de banda efectivo de la red entre nodos para contrastarlo con el mínimo teórico que impone la latencia, y separar así la limitación por ancho de banda de la limitación por latencia.
+\end{itemize}

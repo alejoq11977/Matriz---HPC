@@ -1,0 +1,102 @@
+\section{Resultados}
+
+\textit{[Pendiente de completar con los datos del cluster. La estructura de las tablas y las gráficas queda lista; el script \texttt{experiments/cluster/run\_cluster.sh} genera automáticamente los archivos que se referencian aquí.]}
+
+\subsection{Validación de correctitud}
+
+El primer paso del barrido comprueba que el resultado numérico sea correcto. La tabla~\ref{tab:validacion-mpi} recoge el resultado de comparar la matriz $C$ que produce el programa MPI contra la de la implementación de referencia secuencial, elemento a elemento, con $N = 10$ y para cada cantidad de procesos.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{|c|c|l|}
+\hline
+\textbf{Procesos} & \textbf{N} & \textbf{Resultado} \\
+\hline
+1 & 10 & \textit{(completar)} \\
+2 & 10 & \textit{(completar)} \\
+4 & 10 & \textit{(completar)} \\
+8 & 10 & \textit{(completar)} \\
+\hline
+\end{tabular}
+\caption{Validación de correctitud: la matriz $C$ del programa MPI debe ser idéntica a la de la referencia secuencial.}
+\label{tab:validacion-mpi}
+\end{table}
+
+\subsection{Desempeño: speedup frente al número de procesos}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{|c|c|r|r|r|r|}
+\hline
+\textbf{N} & \textbf{P} & \textbf{T\_seq (s)} & \textbf{T\_MPI (s)} & \textbf{Speedup} & \textbf{Bytes comunicados} \\
+\hline
+500  & 1 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+500  & 2 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+500  & 4 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+500  & 8 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+1000 & 1 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+1000 & 2 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+1000 & 4 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+1000 & 8 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+2000 & 1 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+2000 & 2 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+2000 & 4 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+2000 & 8 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+4000 & 1 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+4000 & 2 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+4000 & 4 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+4000 & 8 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+\hline
+\end{tabular}
+\caption{Desempeño de la versión MPI en el cluster. La referencia secuencial es la del caso de estudio 1.}
+\label{tab:desempeno-mpi}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.9\textwidth]{figuras/mpi_speedup.png}
+\caption{Speedup de la versión MPI frente a la cantidad de procesos.}
+\label{fig:mpi-speedup}
+\end{figure}
+
+\subsection{Desglose por etapa}
+
+La tabla~\ref{tab:etapas-mpi} es la que permite explicar el resultado: separa el tiempo de cómputo local del tiempo dedicado a comunicar.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{|c|c|r|r|r|r|r|r|}
+\hline
+\textbf{N} & \textbf{P} & \textbf{t\_scatter} & \textbf{t\_bcast} & \textbf{t\_compute} & \textbf{t\_gather} & \textbf{t\_total} & \textbf{\% comunic.} \\
+\hline
+500  & 1 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+500  & 2 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+500  & 4 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+500  & 8 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+1000 & 1 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+1000 & 2 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+1000 & 4 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+1000 & 8 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+2000 & 1 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+2000 & 2 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+2000 & 4 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+2000 & 8 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+4000 & 1 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+4000 & 2 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+4000 & 4 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+4000 & 8 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+\hline
+\end{tabular}
+\caption{Desglose del tiempo por etapa (segundos). La última columna es el porcentaje del tiempo total dedicado a comunicar.}
+\label{tab:etapas-mpi}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.98\textwidth]{figuras/mpi_etapas.png}
+\caption{Izquierda: reparto del tiempo entre las cuatro etapas. Derecha: porcentaje del tiempo dedicado a comunicar en función de la cantidad de procesos.}
+\label{fig:mpi-etapas}
+\end{figure}

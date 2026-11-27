@@ -1,0 +1,59 @@
+\section{El algoritmo y la partición de los datos}
+
+\subsection{El kernel secuencial}
+
+Se parte del algoritmo clásico, sin ninguna modificación:
+
+\begin{verbatim}
+for (int i = 0; i < N; i++)
+    for (int j = 0; j < N; j++)
+        for (int k = 0; k < N; k++)
+            C[i*N + j] += A[i*N + k] * B[k*N + j];
+\end{verbatim}
+
+con $C[i][j] = \sum_{k=0}^{N-1} A[i][k] \cdot B[k][j]$, y complejidad $O(N^3)$.
+
+El acceso a $B$ es \textbf{por columna}: al avanzar $k$, la dirección avanza $N$ enteros. El acceso a $A$ es contiguo y el de $C$ es constante. Este detalle del patrón de acceso, que en el caso de estudio 2 se midió con una tasa de fallo de caché L1 del 22.4\%, resulta ser la clave de toda la explicación.
+
+\subsection{La partición por filas}
+
+En una arquitectura de memoria distribuida cada proceso tiene su propio espacio de direcciones y no puede leer la memoria de los demás directamente: hay que mover los datos de forma explícita. La partición natural es \textbf{por filas}: cada proceso se queda con un bloque contiguo de filas.
+
+Con $P$ procesos y $N$ filas, el reparto es:
+
+\begin{align*}
+\text{filas\_base} &= \lfloor N / P \rfloor \\
+\text{filas\_extra} &= N \bmod P
+\end{align*}
+
+Los primeros $\text{filas\_extra}$ procesos reciben una fila adicional, y el resto solo las $\text{filas\_base}$. Con esto el proceso $r$ recibe las filas
+
+\[
+[\text{inicio}_r,\ \text{inicio}_r + f_r), \qquad
+\text{inicio}_r = r \cdot \text{filas\_base} + \min(r, \text{filas\_extra})
+\]
+
+donde $f_r$ es su número de filas. El reparto es \emph{exacto}: la suma de las $f_r$ es exactamente $N$, sin filas desperdiciadas.
+
+\subsection{Qué datos necesita cada proceso}
+
+Si el proceso $r$ tiene las filas $[\text{inicio}_r, \text{inicio}_r + f_r)$ de $C$, entonces necesita:
+
+\begin{itemize}
+    \item \textbf{Esas mismas filas de $A$.} Solo las suyas: cada elemento $C[i][j]$ de su bloque depende únicamente de la fila $i$ de $A$ y de toda la columna $j$ de $B$.
+    \item \textbf{Toda la matriz $B$.} Cada elemento $C[i][j]$ necesita la columna $j$ completa de $B$, y las columnas están repartidas entre las filas de cada proceso. No hay forma de saber qué columnas va a necesitar cada proceso hasta el final, así que $B$ se difunde completa.
+\end{itemize}
+
+Esta asimetría es la que va a marcar el resultado: $A$ se reparte (cada proceso recibe una fracción), pero $B$ se \emph{replica} (cada proceso recibe el total). Con $N = 4000$ la matriz $B$ ocupa 64\,MB, y con $P = 8$ se envían $7 \times 64 = 448$\,MB por la red solo para $B$.
+
+\subsection{El coste de la comunicación}
+
+El volumen de datos que atraviesa la red, contado desde la perspectiva del proceso raíz, es:
+
+\begin{align*}
+\text{Scatter} &: N^2 \cdot 4 \text{ bytes} \quad \text{(el total de $A$ se reparte)} \\
+\text{Bcast}  &: N^2 \cdot 4 \cdot (P-1) \text{ bytes} \quad \text{($B$ completo a cada proceso)} \\
+\text{Gather}  &: N^2 \cdot 4 \text{ bytes}
+\end{align*}
+
+Mientras tanto, el trabajo de cómputo de cada proceso es $N^3 / P$ operaciones. La comparación entre las dos magnitudes es la que determina si paralelizar conviene, y es el eje del análisis de la sección 6.

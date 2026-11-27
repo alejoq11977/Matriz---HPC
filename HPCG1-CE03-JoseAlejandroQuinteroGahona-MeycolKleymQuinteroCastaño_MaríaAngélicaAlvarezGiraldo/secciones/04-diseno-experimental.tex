@@ -1,0 +1,71 @@
+\section{Diseño experimental}
+
+\subsection{El cluster}
+
+Las mediciones se realizaron en el cluster del laboratorio de AWS Academy, compuesto por cuatro máquinas \texttt{t3.micro} sobre Ubuntu Server 24.04:
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Máquina} & \textbf{Rol} & \textbf{IP privada} \\
+\hline
+head & maestro (rank 0) & 172.31.0.50 \\
+wn1 & trabajador & 172.31.0.51 \\
+wn2 & trabajador & 172.31.0.52 \\
+wn3 & trabajador & 172.31.0.53 \\
+\hline
+\end{tabular}
+\end{center}
+
+El programa se compila y ejecuta con \textbf{Open MPI} (\texttt{mpicc.openmpi} y \texttt{mpirun.openmpi}). La implementación es relevante: en Ubuntu 24.04 conviven MPICH y Open MPI, y con MPICH los procesos no se reconocen entre sí (todos reportan ser el proceso 0 de 1). El archivo de máquinas declara tres procesos por trabajador (\texttt{slots=3}), de modo que la capacidad máxima del cluster es de nueve procesos.
+
+\subsection{Variables}
+
+\begin{itemize}
+    \item \textbf{Cantidad de procesos} ($P$): 1, 2, 4 y 8. El valor $P = 1$ corresponde al programa MPI corriendo con un solo proceso, y es la referencia del speedup.
+    \item \textbf{Tamaño de la matriz} ($N$): 500, 1000, 2000 y 4000, los mismos del caso de estudio 2, para que la comparación sea directa.
+    \item \textbf{Variable medida}: tiempo de la fase paralela completa, desglosado en sus cuatro etapas.
+    \item \textbf{Repeticiones}: 5 por configuración, con la mediana como estimador.
+    \item \textbf{Semilla}: 42.
+\end{itemize}
+
+\subsection{Qué se compara}
+
+\begin{center}
+\begin{tabular}{|l|p{9cm}|}
+\hline
+\textbf{Comparación} & \textbf{Propósito} \\
+\hline
+MPI con $P$ procesos frente a MPI con $P = 1$ &
+Mide cuánto paralelismo se extrae en memoria distribuida, en la misma máquina y con el mismo kernel \\
+MPI frente al secuencial del caso de estudio 1 &
+Mide el efecto de cambiar de arquitectura de memoria, con el mismo algoritmo \\
+MPI con OpenMP del caso de estudio 2 &
+Mide cuánto se pierde al pasar de memoria compartida a memoria distribuida \\
+\hline
+\end{tabular}
+\end{center}
+
+La segunda y la tercera comparaciones usan el tiempo secuencial medido en el caso de estudio 1 ($T_{\text{sec}}$), que es el valor de referencia de toda la materia.
+
+\subsection{Protocolo de correctitud}
+
+Antes de medir tiempos, el script \texttt{experiments/medir\_mpi.sh} valida que la matriz $C$ que produce el programa MPI sea \textbf{idéntica elemento a elemento} a la de la implementación de referencia secuencial, para cada valor de $P$. Si alguna validación falla, el script aborta y no registra ningún tiempo.
+
+\subsection{Herramientas}
+
+\begin{center}
+\begin{tabular}{|l|p{8.5cm}|}
+\hline
+\textbf{Herramienta} & \textbf{Uso} \\
+\hline
+Open MPI 5.x & Implementación de MPI (\texttt{mpicc.openmpi}, \texttt{mpirun.openmpi}) \\
+\texttt{gcc} 14.2.0 & Compilador de C \\
+\texttt{MPI\_Wtime} & Cronómetro de MPI para las etapas \\
+\texttt{MPI\_Reduce} con \texttt{MPI\_MAX} & Obtener el tiempo de la etapa más lenta \\
+\texttt{matplotlib} & Generación de las gráficas \\
+\hline
+\end{tabular}
+\end{center}
+
+Todo el proceso de medición está automatizado en un único script para el cluster (\texttt{experiments/cluster/run\_cluster.sh}), que compila, reparte el binario a los trabajadores, corre el barrido y genera las tablas y las gráficas.
