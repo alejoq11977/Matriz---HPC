@@ -12,6 +12,13 @@ El repositorio completo, en la rama `caso-de-estudio-2-openmp`. Opciones:
 
 - **Clonar desde GitHub** (recomendado):
   ```bash
+  # Por HTTPS: funciona sin credenciales ni clave SSH. Es lo que hay que usar
+  # en el cluster, donde el usuario 'cluster' no tiene clave de GitHub.
+  git clone -b caso-de-estudio-2-openmp https://github.com/alejoq11977/Matriz---HPC.git
+  cd Matriz---HPC
+  ```
+  Si la maquina ya tiene una clave SSH de GitHub, la alternativa es:
+  ```bash
   git clone -b caso-de-estudio-2-openmp git@github.com:alejoq11977/Matriz---HPC.git
   cd Matriz---HPC
   ```
@@ -200,7 +207,7 @@ En la máquina nueva, antes de correr:
 ## 7. Resumen de una línea
 
 ```bash
-git clone -b caso-de-estudio-2-openmp git@github.com:alejoq11977/Matriz---HPC.git && \
+git clone -b caso-de-estudio-2-openmp https://github.com/alejoq11977/Matriz---HPC.git && \
 cd Matriz---HPC && \
 bash experiments/bench.sh MaquinaB 500 1000 2000 4000 && \
 bash experiments/perfilar.sh MaquinaB

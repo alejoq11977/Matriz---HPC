@@ -9,6 +9,18 @@ El cluster debe estar **arrancado** (las 4 instancias en estado "En ejecución")
 y con **Open MPI instalado** en el head y en los 3 trabajadores (paso 7 de la
 guía del laboratorio). Si ya se hizo eso, se puede seguir.
 
+## Resumen: los tres comandos
+
+Si ya cumpliste los requisitos, esto es todo lo que hay que hacer:
+
+```bash
+cd ~
+git clone -b caso-de-estudio-3-mpi https://github.com/alejoq11977/Matriz---HPC.git
+cd Matriz---HPC && bash experiments/cluster/run_cluster.sh
+```
+
+El resto de la guía explica cada paso en detalle y qué hacer si algo falla.
+
 ---
 
 ## 0. Entrar al head
@@ -31,15 +43,45 @@ El prompt debe quedar como `cluster@ip-172-31-0-50`.
 
 ## 1. Clonar el repositorio
 
+La opción más simple, y la recomendada porque **no requiere ninguna
+configuración previa**, es clonar por HTTPS:
+
+```bash
+cd ~
+git clone -b caso-de-estudio-3-mpi https://github.com/alejoq11977/Matriz---HPC.git
+cd Matriz---HPC
+```
+
+> **Por qué HTTPS y no SSH.** El usuario `cluster` de la máquina head no tiene
+> una clave SSH de GitHub. El paso 6 de la guía del laboratorio copia claves
+> *entre las máquinas del cluster* (cluster hacia wn1, wn2 y wn3), no hacia
+> GitHub. Con la URL de SSH el clone pediría las credenciales de GitHub y
+> fallaría con \texttt{Permission denied (publickey)}. La URL de HTTPS funciona
+> sin usuario ni token.
+
+Si en tu caso el clone por HTTPS llegara a pedir un usuario y una contraseña
+(porque el repositorio estuviera en modo privado estricto), usá un
+\textbf{Personal Access Token} de GitHub como contraseña, o bajá el ZIP con la
+opción C.
+
+### Opción B — por SSH (si ya configuraste una clave de GitHub en el head)
+
 ```bash
 cd ~
 git clone -b caso-de-estudio-3-mpi git@github.com:alejoq11977/Matriz---HPC.git
 cd Matriz---HPC
 ```
 
-> Si el repositorio es privado y la clave SSH no esta en el `~/.ssh` del
-> usuario `cluster`, se puede bajar el ZIP desde el navegador y descomprimirlo.
-> En ese caso, el nombre de la carpeta sera `Matriz---HPC`.
+### Opción C — bajando el ZIP desde el navegador
+
+Si el cluster no tiene salida a internet:
+
+1. Entrar a <https://github.com/alejoq11977/Matriz---HPC/tree/caso-de-estudio-3-mpi>
+   desde el navegador de tu PC
+2. Botón **Code → Download ZIP**
+3. Pasarlo al head por el mecanismo que uses (PuTTY / scp) y descomprimirlo
+
+El nombre de la carpeta sera `Matriz---HPC` en cualquiera de las tres opciones.
 
 ---
 

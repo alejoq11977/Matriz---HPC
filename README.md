@@ -215,6 +215,10 @@ Implementación de los dos algoritmos de Monte Carlo para estimar $\pi$ (método
 **Rama**: `reto2` (desde `caso-de-estudio-2-openmp`)
 
 ```bash
+# Por HTTPS (funciona sin credenciales, recomendado en el cluster)
+git clone -b reto2 https://github.com/alejoq11977/Matriz---HPC.git
+
+# Por SSH (si la maquina ya tiene clave de GitHub)
 git clone -b reto2 git@github.com:alejoq11977/Matriz---HPC.git
 ```
 
