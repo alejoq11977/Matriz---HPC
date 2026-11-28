@@ -46,35 +46,42 @@ MPI, sobre el cluster de AWS.
 | `experiments/cluster/run_cluster.sh` | **Ejecución completa en el cluster** (un solo comando) |
 | `experiments/cluster/README.md` | Guía paso a paso para ejecutar en el cluster |
 
-## Antes de entregar
+## Datos del barrido
 
-1. **Correr el barrido en el cluster.** La guía está en
-   `experiments/cluster/README.md`. En resumen:
+El barrido ya se ejecutó en el cluster de AWS Academy y sus datos están
+versionados en el repositorio:
 
-   ```bash
-   # en el head, como usuario cluster:
-   cd ~/Matriz---HPC     # o clonar el repo
-   bash experiments/cluster/run_cluster.sh
-   ```
+| Archivo | Contenido |
+|---|---|
+| `experiments/resultados/mpi_raw.csv` | Corridas en crudo del barrido principal (2 repeticiones por configuración) |
+| `experiments/resultados/mpi_validacion.csv` | Test de correctitud por cantidad de procesos |
+| `experiments/resultados/mpi_speedup.csv` | Speedup de cada P frente a P=1 |
+| `experiments/resultados/mpi_tiempos_etapas.csv` | Desglose scatter / bcast / compute / gather |
+| `experiments/resultados/mpi_raw_corrida2.csv` | Segunda ejecución del barrido, degradada (ver abajo) |
 
-2. **Bajar los resultados** al equipo principal (el script imprime los comandos
-   exactos al terminar).
+**El paquete de resultados mezcla dos ejecuciones.** Las tablas y las gráficas
+provenían de la primera ejecución, pero el `mpi_raw.csv` del tarball entregado
+correspondía a una segunda ejecución, con las instancias ya sin crédito de
+cómputo (hasta 17.8× más lenta, con el degradamiento concentrado en el
+cómputo y no en la comunicación). Para dejar el paquete coherente se restauró
+el `mpi_raw.csv` de la primera ejecución —el que reproduce exactamente las
+tablas y las gráficas versionadas— y la segunda ejecución quedó aparte, en
+`mpi_raw_corrida2.csv`, donde se usa en la sección de variabilidad para
+documentar las limitaciones del entorno de medición.
 
-3. **Rellenar** las tablas de `secciones/05-resultados.tex` con los datos del
-   barrido: la de validación, la de desempeño y la de desglose por etapa.
+## Estado
 
-4. **Regenerar las figuras** copiándolas de `experiments/resultados/`:
-   ```
-   mpi_speedup.png   mpi_etapas.png
-   ```
+- [x] Barrido ejecutado en el cluster, con validación de correctitud
+- [x] Tablas de resultados y figuras con los datos medidos
+- [x] Análisis y conclusiones con los números y las causas identificadas
+- [x] Documento recompilado
+- [ ] Repetir el barrido con más repeticiones y con `N = 4000`, si se requiere
 
-5. **Completar el análisis** de `secciones/06-analisis.tex` con los números
-   medidos y las conclusiones de `secciones/07-conclusiones.tex`.
+## Recompilar
 
-6. **Recompilar**:
-   ```bash
-   ./compilar.sh && cp main.pdf "HPCG1-CE03-JoseAlejandroQuinteroGahona-MeycolKleymQuinteroCastaño_MaríaAngélicaAlvarezGiraldo.pdf"
-   ```
+```bash
+./compilar.sh && cp main.pdf "HPCG1-CE03-JoseAlejandroQuinteroGahona-MeycolKleymQuinteroCastaño_MaríaAngélicaAlvarezGiraldo.pdf"
+```
 
 ## Figuras
 

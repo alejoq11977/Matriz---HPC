@@ -9,7 +9,7 @@ Las mediciones se realizaron en el cluster del laboratorio de AWS Academy, compu
 \hline
 \textbf{Máquina} & \textbf{Rol} & \textbf{IP privada} \\
 \hline
-head & maestro (rank 0) & 172.31.0.50 \\
+head & maestro (lanza la ejecución) & 172.31.0.50 \\
 wn1 & trabajador & 172.31.0.51 \\
 wn2 & trabajador & 172.31.0.52 \\
 wn3 & trabajador & 172.31.0.53 \\
@@ -17,36 +17,55 @@ wn3 & trabajador & 172.31.0.53 \\
 \end{tabular}
 \end{center}
 
-El programa se compila y ejecuta con \textbf{Open MPI} (\texttt{mpicc.openmpi} y \texttt{mpirun.openmpi}). La implementación es relevante: en Ubuntu 24.04 conviven MPICH y Open MPI, y con MPICH los procesos no se reconocen entre sí (todos reportan ser el proceso 0 de 1). El archivo de máquinas declara tres procesos por trabajador (\texttt{slots=3}), de modo que la capacidad máxima del cluster es de nueve procesos.
+El programa se compila y ejecuta con \textbf{Open MPI} (\texttt{mpicc.openmpi} y \texttt{mpirun.openmpi}). La implementación es relevante: en Ubuntu 24.04 conviven MPICH y Open MPI, y con MPICH los procesos no se reconocen entre sí (todos reportan ser el proceso 0 de 1). El archivo de máquinas declara tres procesos por trabajador (\texttt{slots=3}), de modo que la capacidad máxima del cluster es de nueve procesos. La máquina \emph{head} no figura en ese archivo: es la que lanza la ejecución y desde donde se copian los binarios, pero no ejecuta ningún proceso.
+
+\subsection{Reparto de los procesos entre las máquinas}
+
+La política de asignación por defecto de Open MPI (\texttt{--map-by slot}) \emph{llena} cada máquina antes de pasar a la siguiente. Como el \emph{head} no está en el archivo de máquinas, el proceso maestro (rank 0) queda en el primer trabajador. La distribución resultante es:
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+\textbf{P} & \textbf{wn1} & \textbf{wn2} & \textbf{wn3} & \textbf{Máquinas} \\
+\hline
+1 & 1 & 0 & 0 & 1 \\
+2 & 2 & 0 & 0 & 1 \\
+4 & 3 & 1 & 0 & 2 \\
+8 & 3 & 3 & 2 & 3 \\
+\hline
+\end{tabular}
+\end{center}
+
+Esta tabla es central para el análisis del capítulo siguiente: el número de máquinas crece de forma escalonada, y $P = 8$ es la primera configuración que usa las tres. Además, con $P = 8$ se ejecutan tres procesos sobre máquinas de dos vCPU, es decir, una saturación de núcleos.
 
 \subsection{Variables}
 
 \begin{itemize}
     \item \textbf{Cantidad de procesos} ($P$): 1, 2, 4 y 8. El valor $P = 1$ corresponde al programa MPI corriendo con un solo proceso, y es la referencia del speedup.
-    \item \textbf{Tamaño de la matriz} ($N$): 500, 1000, 2000 y 4000, los mismos del caso de estudio 2, para que la comparación sea directa.
+    \item \textbf{Tamaño de la matriz} ($N$): 500, 1000 y 2000, los tres primeros del caso de estudio 2, para que la comparación sea directa. El cuarto (4000) solo se midió en la segunda ejecución del barrido, ya degradada, y únicamente para $P = 1$ y $P = 2$, por lo que quedó fuera de las tablas (sección~\ref{sec:variabilidad}).
     \item \textbf{Variable medida}: tiempo de la fase paralela completa, desglosado en sus cuatro etapas.
-    \item \textbf{Repeticiones}: 5 por configuración, con la mediana como estimador.
+    \item \textbf{Repeticiones}: 2 por configuración, y se reporta el \textbf{mínimo} de las dos. En un cluster compartido el tiempo de MPI está dominado por la cola de la red y por el estado de la infraestructura, de modo que el mínimo es la estimación menos contaminada por ese ruido. Los casos de estudio 1 y 2 usaron 10 repeticiones y la mediana, así que este caso es el de menor precisión de los tres.
     \item \textbf{Semilla}: 42.
 \end{itemize}
 
 \subsection{Qué se compara}
 
 \begin{center}
-\begin{tabular}{|l|p{9cm}|}
+\begin{tabular}{|p{5.3cm}|p{9.2cm}|}
 \hline
 \textbf{Comparación} & \textbf{Propósito} \\
 \hline
 MPI con $P$ procesos frente a MPI con $P = 1$ &
 Mide cuánto paralelismo se extrae en memoria distribuida, en la misma máquina y con el mismo kernel \\
 MPI frente al secuencial del caso de estudio 1 &
-Mide el efecto de cambiar de arquitectura de memoria, con el mismo algoritmo \\
+Mide el efecto de cambiar de arquitectura de memoria, con el mismo algoritmo (entre máquinas distintas) \\
 MPI con OpenMP del caso de estudio 2 &
-Mide cuánto se pierde al pasar de memoria compartida a memoria distribuida \\
+Mide cuánto se pierde al pasar de memoria compartida a memoria distribuida (entre máquinas distintas) \\
 \hline
 \end{tabular}
 \end{center}
 
-La segunda y la tercera comparaciones usan el tiempo secuencial medido en el caso de estudio 1 ($T_{\text{sec}}$), que es el valor de referencia de toda la materia.
+La \emph{referencia del speedup} de este caso es el propio programa MPI con $P = 1$ en el mismo cluster, porque es la única referencia que no mezcla hardware. Las dos comparaciones con los casos anteriores usan en cambio el tiempo secuencial del caso de estudio 1 ($T_{\text{sec}}$) y el mejor tiempo de OpenMP del caso de estudio 2, y son comparaciones \emph{entre máquinas distintas}: el equipo local (Intel Core i5-12450HX, 8 núcleos y 12 hilos) frente al cluster (tres \texttt{t3.micro} de 2 vCPU cada una). Por eso la comparación rigurosa con el caso de estudio 2 se hace sobre los \emph{speedups}, que son razones internas a cada máquina, mientras que los tiempos absolutos se leen como indicativos.
 
 \subsection{Protocolo de correctitud}
 

@@ -112,7 +112,7 @@ Tarda entre 10 y 30 minutos, dependiendo de la carga del laboratorio.
 [6/6] Resultado
 ```
 
-Si en el paso 5 aparece `FALLO: la matriz C no coincide`, **no繼續as**: significa
+Si en el paso 5 aparece `FALLO: la matriz C no coincide`, **no continúes**: significa
 que el programa tiene un error y los tiempos no sirven.
 
 ---
@@ -157,6 +157,29 @@ Quedan en `experiments/resultados/`:
 | `mpi_tiempos_etapas.csv` | Desglose: scatter / bcast / compute / gather |
 | `mpi_speedup.png` | Gráfica del speedup |
 | `mpi_etapas.png` | Gráfica del reparto del tiempo |
+
+### Ojo: no sobrescribas los resultados de una corrida anterior
+
+`experiments/resultados/` queda en el repositorio, así que **una segunda ejecución
+del barrido pisa los archivos de la primera**. Eso ya pasó: el `mpi_raw.csv`
+del tarball entregado correspondía a una segunda ejecución, con las instancias
+ya sin crédito de cómputo, mientras que las tablas y las gráficas eran de la
+primera. El resultado fue un paquete con datos de dos corridas distintas.
+
+Si vas a repetir el barrido, **no extraigas encima**: renombra los archivos
+viejos o guárdalos aparte antes de descomprimir.
+
+```bash
+# en tu PC, antes de descomprimir:
+mkdir -p respaldos/corrida-$(date +%F-%H%M)
+cp experiments/resultados/mpi_raw.csv respaldos/corrida-$(date +%F-%H%M)/
+tar xzf mpi_resultados.tar.gz
+```
+
+Y comprueba que todo el paquete venga de la misma ejecución: el `mpi_raw.csv`
+debe tener las mismas filas que la tabla de speedup. El script
+`experiments/plot_mpi.py` regenera las tablas y las gráficas a partir del raw,
+así que si el raw no coincide con las tablas, el paquete está mezclado.
 
 ---
 

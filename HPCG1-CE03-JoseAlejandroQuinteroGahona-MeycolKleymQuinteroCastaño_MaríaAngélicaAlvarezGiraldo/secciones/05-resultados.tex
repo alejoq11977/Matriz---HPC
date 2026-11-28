@@ -1,10 +1,10 @@
 \section{Resultados}
 
-\textit{[Pendiente de completar con los datos del cluster. La estructura de las tablas y las gráficas queda lista; el script \texttt{experiments/cluster/run\_cluster.sh} genera automáticamente los archivos que se referencian aquí.]}
+Todas las mediciones de este capítulo provienen del barrido ejecutado en el cluster del laboratorio de AWS Academy, con el script \texttt{experiments/cluster/run\_cluster.sh}. Cada configuración se ejecutó dos veces y se reporta el \textbf{mínimo} de las dos corridas: en un cluster compartido el tiempo de MPI está dominado por la cola de la red y por el estado de la infraestructura, de modo que el mínimo es la estimación menos contaminada por ese ruido. La referencia de todas las comparaciones es el propio programa MPI corriendo con $P = 1$ en el mismo cluster, que es la única comparación que no mezcla hardware.
 
 \subsection{Validación de correctitud}
 
-El primer paso del barrido comprueba que el resultado numérico sea correcto. La tabla~\ref{tab:validacion-mpi} recoge el resultado de comparar la matriz $C$ que produce el programa MPI contra la de la implementación de referencia secuencial, elemento a elemento, con $N = 10$ y para cada cantidad de procesos.
+Antes de medir tiempos, el script valida que la matriz $C$ que produce el programa MPI sea \textbf{idéntica elemento a elemento} a la de la implementación de referencia secuencial. La tabla~\ref{tab:validacion-mpi} recoge el resultado de esa comparación, hecha con $N = 10$ y para cada cantidad de procesos.
 
 \begin{table}[ht]
 \centering
@@ -13,17 +13,21 @@ El primer paso del barrido comprueba que el resultado numérico sea correcto. La
 \hline
 \textbf{Procesos} & \textbf{N} & \textbf{Resultado} \\
 \hline
-1 & 10 & \textit{(completar)} \\
-2 & 10 & \textit{(completar)} \\
-4 & 10 & \textit{(completar)} \\
-8 & 10 & \textit{(completar)} \\
+1 & 10 & \textbf{OK} \\
+2 & 10 & \textbf{OK} \\
+4 & 10 & \textbf{OK} \\
+8 & 10 & \textbf{OK} \\
 \hline
 \end{tabular}
 \caption{Validación de correctitud: la matriz $C$ del programa MPI debe ser idéntica a la de la referencia secuencial.}
 \label{tab:validacion-mpi}
 \end{table}
 
+Las cuatro configuraciones producen una matriz $C$ bit a bit idéntica a la referencia. Esto confirma que la partición por filas es correcta incluso cuando $N$ no es divisible por $P$, que es el caso de $N = 10$ con $P = 8$.
+
 \subsection{Desempeño: speedup frente al número de procesos}
+
+La tabla~\ref{tab:desempeno-mpi} muestra el tiempo de la fase paralela completa y el speedup resultante. La columna \texttt{T\_seq} es el tiempo del propio programa MPI con un solo proceso en el mismo cluster.
 
 \begin{table}[ht]
 \centering
@@ -32,38 +36,44 @@ El primer paso del barrido comprueba que el resultado numérico sea correcto. La
 \hline
 \textbf{N} & \textbf{P} & \textbf{T\_seq (s)} & \textbf{T\_MPI (s)} & \textbf{Speedup} & \textbf{Bytes comunicados} \\
 \hline
-500  & 1 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-500  & 2 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-500  & 4 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-500  & 8 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-1000 & 1 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-1000 & 2 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-1000 & 4 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-1000 & 8 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-2000 & 1 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-2000 & 2 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-2000 & 4 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-2000 & 8 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-4000 & 1 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-4000 & 2 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-4000 & 4 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
-4000 & 8 & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} & \textit{(compl.)} \\
+500  & 1 & 0.046797 & 0.046797 & 1.000$\times$ & 2\,000\,000 \\
+500  & 2 & 0.046797 & 0.033344 & 1.403$\times$ & 3\,000\,000 \\
+500  & 4 & 0.046797 & 0.022154 & \textbf{2.112$\times$} & 5\,000\,000 \\
+500  & 8 & 0.046797 & 0.034314 & 1.364$\times$ & 9\,000\,000 \\
+\hline
+1000 & 1 & 0.483012 & 0.483012 & 1.000$\times$ & 8\,000\,000 \\
+1000 & 2 & 0.483012 & 0.316856 & 1.524$\times$ & 12\,000\,000 \\
+1000 & 4 & 0.483012 & 0.235899 & \textbf{2.048$\times$} & 20\,000\,000 \\
+1000 & 8 & 0.483012 & 0.320196 & 1.508$\times$ & 36\,000\,000 \\
+\hline
+2000 & 1 & 5.438087 & 5.438087 & 1.000$\times$ & 32\,000\,000 \\
+2000 & 2 & 5.438087 & 3.163063 & 1.719$\times$ & 48\,000\,000 \\
+2000 & 4 & 5.438087 & 2.021656 & \textbf{2.690$\times$} & 80\,000\,000 \\
+2000 & 8 & 5.438087 & 2.456036 & 2.214$\times$ & 144\,000\,000 \\
 \hline
 \end{tabular}
-\caption{Desempeño de la versión MPI en el cluster. La referencia secuencial es la del caso de estudio 1.}
+\caption{Desempeño de la versión MPI en el cluster. La referencia secuencial ($T_{\text{seq}}$) es el propio programa MPI con $P = 1$ en la misma máquina, de modo que la comparación no mezcla hardware. En negrita, el mejor tiempo de cada tamaño.}
 \label{tab:desempeno-mpi}
 \end{table}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.9\textwidth]{figuras/mpi_speedup.png}
-\caption{Speedup de la versión MPI frente a la cantidad de procesos.}
+\caption{Speedup de la versión MPI frente a la cantidad de procesos. Las tres curvas suben hasta $P = 4$ y \emph{retroceden} en $P = 8$: ese es el resultado central del caso.}
 \label{fig:mpi-speedup}
 \end{figure}
 
+Tres rasgos de la tabla~\ref{tab:desempeno-mpi} exigen explicación:
+
+\begin{enumerate}
+    \item El speedup \textbf{nunca se acerca al ideal}. Con $P = 4$ se alcanza apenas $2.11\times$, $2.05\times$ y $2.69\times$ para $N = 500$, $1000$ y $2000$ respectivamente, cuando el ideal sería $4\times$.
+    \item El speedup \textbf{retrocede al pasar de $P = 4$ a $P = 8$} en los tres tamaños: el tiempo con ocho procesos es entre un 21\,\% y un 55\,\% mayor que con cuatro. Añadir procesos empeora el resultado.
+    \item El speedup \textbf{crece con $N$}, de $1.36\times$ (el mínimo, con $P = 8$ y $N = 500$) a $2.69\times$ (con $P = 4$ y $N = 2000$): cuanto mayor es el problema, más margen hay para amortizar la comunicación.
+\end{enumerate}
+
 \subsection{Desglose por etapa}
 
-La tabla~\ref{tab:etapas-mpi} es la que permite explicar el resultado: separa el tiempo de cómputo local del tiempo dedicado a comunicar.
+La tabla~\ref{tab:etapas-mpi} separa el tiempo de cómputo local del tiempo dedicado a comunicar, que es lo que permite explicar los tres rasgos anteriores en lugar de solo describirlos.
 
 \begin{table}[ht]
 \centering
@@ -72,22 +82,20 @@ La tabla~\ref{tab:etapas-mpi} es la que permite explicar el resultado: separa el
 \hline
 \textbf{N} & \textbf{P} & \textbf{t\_scatter} & \textbf{t\_bcast} & \textbf{t\_compute} & \textbf{t\_gather} & \textbf{t\_total} & \textbf{\% comunic.} \\
 \hline
-500  & 1 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-500  & 2 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-500  & 4 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-500  & 8 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-1000 & 1 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-1000 & 2 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-1000 & 4 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-1000 & 8 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-2000 & 1 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-2000 & 2 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-2000 & 4 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-2000 & 8 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-4000 & 1 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-4000 & 2 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-4000 & 4 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
-4000 & 8 & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} & \textit{(c.)} \\
+500  & 1 & 0.000317 & 0.000317 & 0.045963 & 0.000091 & 0.046797 & 1.5\% \\
+500  & 2 & 0.007547 & 0.000743 & 0.024904 & 0.000864 & 0.033344 & 27.5\% \\
+500  & 4 & 0.007908 & 0.001250 & 0.012999 & 0.001285 & 0.022154 & 47.1\% \\
+500  & 8 & 0.014821 & 0.002497 & 0.017247 & 0.009395 & 0.034314 & 77.8\% \\
+\hline
+1000 & 1 & 0.001124 & 0.001030 & 0.480468 & 0.000389 & 0.483012 & 0.5\% \\
+1000 & 2 & 0.028703 & 0.002172 & 0.285507 & 0.002067 & 0.316856 & 10.4\% \\
+1000 & 4 & 0.028755 & 0.004544 & 0.201101 & 0.018399 & 0.235899 & 21.9\% \\
+1000 & 8 & 0.033913 & 0.005190 & 0.280982 & 0.152302 & 0.320196 & 59.8\% \\
+\hline
+2000 & 1 & 0.003560 & 0.002854 & 5.430438 & 0.001234 & 5.438087 & 0.1\% \\
+2000 & 2 & 0.106706 & 0.006338 & 3.048655 & 0.003057 & 3.163063 & 3.7\% \\
+2000 & 4 & 0.117133 & 0.016024 & 1.895696 & 0.038504 & 2.021656 & 8.5\% \\
+2000 & 8 & 0.131516 & 0.020356 & 2.305884 & 1.067648 & 2.456036 & 49.7\% \\
 \hline
 \end{tabular}
 \caption{Desglose del tiempo por etapa (segundos). La última columna es el porcentaje del tiempo total dedicado a comunicar.}
@@ -100,3 +108,63 @@ La tabla~\ref{tab:etapas-mpi} es la que permite explicar el resultado: separa el
 \caption{Izquierda: reparto del tiempo entre las cuatro etapas. Derecha: porcentaje del tiempo dedicado a comunicar en función de la cantidad de procesos.}
 \label{fig:mpi-etapas}
 \end{figure}
+
+La tabla~\ref{tab:etapas-mpi} muestra dos hechos que ninguna predicción previa anticipaba y que son el corazón del caso:
+
+\begin{itemize}
+    \item \textbf{El \texttt{Bcast} es la etapa más barata}, incluso con $P = 8$: con $N = 2000$ consume 0.020\,s, el 0.8\,\% del tiempo total. La predicción de que sería la etapa dominante se refutó.
+    \item \textbf{El \texttt{Gather} es la etapa que se desborda}: con $N = 2000$ pasa de 0.0385\,s en $P = 4$ a 1.0676\,s en $P = 8$, un factor de $27.7$, y llega a ser el 43.5\,\% del tiempo total. El \texttt{Gather} se degrada $4.4\times$ más que el \texttt{Bcast} entre $P = 1$ y $P = 8$, aun moviendo siete veces menos datos.
+\end{itemize}
+
+Además, el tiempo de cómputo local \textbf{también} empeora al pasar a $P = 8$: 2.3059\,s frente a 1.8957\,s con $N = 2000$, un 22\,\% más, cuando lo esperable es lo contrario. Y el porcentaje de tiempo dedicado a comunicar pasa del 8.5\,\% en $P = 4$ al 49.7\,\% en $P = 8$.
+
+\subsection{Comparación con los casos de estudio 1 y 2}
+\label{sec:comparacion}
+
+La tabla~\ref{tab:comparacion-mpi} contrapone los resultados de este caso con los de los dos anteriores. La comparación es orientativa, no estrictamente directa: el caso de estudio 1 y el 2 se midieron en el equipo local (Intel Core i5-12450HX, 8 núcleos físicos y 12 lógicos), mientras que este caso se midió en el cluster (instancias \texttt{t3.micro}, 2 vCPU y 1\,GB de RAM cada una).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{|c|r|r|r|r|c|}
+\hline
+\textbf{N} & \textbf{Secuencial} & \textbf{OpenMP} & \textbf{MPI $P=1$} & \textbf{MPI mejor} & \textbf{Speedup} \\
+\hline
+500  & 0.0440 & 0.0160 & 0.046797 & 0.022154 ($P{=}4$) & 2.11$\times$ \\
+1000 & 0.4230 & 0.1179 & 0.483012 & 0.235899 ($P{=}4$) & 2.05$\times$ \\
+2000 & 4.3626 & 1.2786 & 5.438087 & 2.021656 ($P{=}4$) & 2.69$\times$ \\
+\hline
+\end{tabular}
+\caption{Comparación con el secuencial del caso de estudio 1 y con la mejor configuración OpenMP del caso de estudio 2 (tiempos en segundos; el speedup es el de MPI frente a su propio $P = 1$).}
+\label{tab:comparacion-mpi}
+\end{table}
+
+Dos relaciones se leen de esa tabla. La primera es que \textbf{el cluster y el equipo local rinden de forma comparable en un solo proceso}: el $P = 1$ del programa MPI tarda entre un 6\,\% y un 25\,\% más que el secuencial del equipo local, una diferencia pequeña y explicable por el hardware. Eso legitima la comparación de la segunda columna.
+
+La segunda es que \textbf{la memoria compartida le gana a la distribuida}: la mejor configuración OpenMP es entre $1.38\times$ y $2.00\times$ más rápida que la mejor configuración MPI en los tres tamaños, y esa ventaja crece con $N$. Además, la mejor configuración MPI sí supera al secuencial del caso de estudio 1, por factores de $1.99\times$, $1.79\times$ y $2.16\times$: la paralelización en memoria distribuida es una mejora real, pero modesta y por debajo de lo que logra OpenMP sobre la misma matriz.
+
+\subsection{Variabilidad de la infraestructura}
+\label{sec:variabilidad}
+
+El barrido se ejecutó dos veces con el mismo script sobre el mismo cluster. La segunda ejecución quedó documentada aparte (\texttt{experiments/resultados/mpi\_raw\_corrida2.csv}) y \textbf{no se usó para ninguna tabla de este capítulo}, porque sus cifras no son comparables con las de la primera. La diferencia es enorme y su estructura es la información más relevante sobre las limitaciones del entorno de medición:
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{|c|c|r|r|r|r|r|}
+\hline
+\textbf{P} & \textbf{N} & \textbf{1\textsuperscript{a} corrida} & \textbf{2\textsuperscript{a} corrida} & \textbf{Factor} & \textbf{Factor (cómputo)} & \textbf{Factor (comunic.)} \\
+\hline
+1 & 500  & 0.046797 & 0.117732 & 2.52$\times$ & 2.53$\times$ & 1.85$\times$ \\
+1 & 1000 & 0.483012 & 1.144072 & 2.37$\times$ & 2.37$\times$ & 2.42$\times$ \\
+1 & 2000 & 5.438087 & 49.390898 & 9.08$\times$ & 9.09$\times$ & 3.38$\times$ \\
+2 & 500  & 0.033344 & 0.139372 & 4.18$\times$ & 4.84$\times$ & 2.07$\times$ \\
+2 & 1000 & 0.316856 & 3.145774 & 9.93$\times$ & 10.76$\times$ & 2.23$\times$ \\
+2 & 2000 & 3.163063 & 56.392771 & 17.83$\times$ & 18.40$\times$ & 3.03$\times$ \\
+\hline
+\end{tabular}
+\caption{Comparación entre las dos ejecuciones del barrido. El degradamiento se concentra en el tiempo de cómputo, no en el de comunicación.}
+\label{tab:variabilidad}
+\end{table}
+
+El degradamiento se concentra en el \textbf{cómputo} (hasta $18.4\times$), mientras que la comunicación solo se degrada entre $1.85\times$ y $3.38\times$. Un problema de red no puede explicar eso: la red no se vuelve más lenta de forma selectiva según el tamaño de la matriz. Lo que sí lo explica es que las vCPU de las instancias \texttt{t3.micro} son \emph{instances de tipo T}, con una línea base de cómputo que se agota: cuando se agota, la CPU roba tiempo de cómputo a la máquina virtual y el rendimiento cae. El efecto crece con $N$ y con $P$ porque las corridas más largas y las que usan más máquinas consumen más crédito. En esa segunda ejecución, $N = 4000$ con $P = 1$ tardó 504\,s, cuando la extrapolación desde $N = 2000$ predecía unos 43\,s.

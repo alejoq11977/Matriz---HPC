@@ -26,3 +26,7 @@ Thumbs.db
 *~
 .vscode/
 .idea/
+
+# Paquete de resultados del cluster tal como llega (contiene dos ejecuciones
+# mezcladas; no debe sobrescribir los resultados versionados)
+mpi_resultados.tar.gz

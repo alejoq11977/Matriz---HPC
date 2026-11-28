@@ -5,27 +5,40 @@
 \begin{itemize}
     \item \textbf{La versión MPI se implementó con las tres comunicaciones colectivas} que exige el enunciado: \texttt{MPI\_Scatterv} para repartir $A$, \texttt{MPI\_Bcast} para difundir $B$ y \texttt{MPI\_Gatherv} para reunir $C$, sin una sola operación punto a punto.
     \item \textbf{El resultado numérico es idéntico al de la implementación secuencial}, verificado elemento a elemento contra la referencia para cada cantidad de procesos, incluido el caso en que $N$ no es divisible por $P$.
-    \item \textbf{El programa se instrumentó por etapas}, lo que permite distinguir el costo de cómputo del costo de comunicación, que es lo que hace falta para explicar el resultado en lugar de describirlo.
+    \item \textbf{El programa se instrumentó por etapas}, lo que permite distinguir el costo de cómputo del costo de comunicación, que es lo que hace falta para explicar el resultado en lugar de describirlo. Esa instrumentación fue la que reveló que la etapa decisiva no es la que se sospechaba.
     \item \textbf{Todo el proceso es reproducible con un solo comando} en el cluster (\texttt{experiments/cluster/run\_cluster.sh}), desde la compilación hasta la generación de las tablas y las gráficas.
 \end{itemize}
 
 \subsection*{Hallazgos}
 
-\textit{[Pendiente de completar con los datos del cluster.]}
+\begin{enumerate}
+    \item \textbf{El paralelismo tiene un punto óptimo, y el cluster lo muestra con claridad.} El speedup crece hasta $P = 4$ ($2.11\times$, $2.05\times$ y $2.69\times$) y \emph{retrocede} con $P = 8$: el tiempo empeora entre un 21\,\% y un 55\,\%. La predicción del enunciado se cumple, pero no como un programa paralelo que sale peor que el secuencial (el speedup se mantiene por encima de 1 en todas las mediciones), sino como un programa paralelo que se empeora al añadirle más procesos.
+    \item \textbf{La etapa que decide es el \texttt{Gather}, no el \texttt{Bcast}.} Con $P = 8$ y $N = 2000$, el \texttt{Bcast} mueve 112\,MB en 0.0204\,s (0.8\,\% del tiempo total) y el \texttt{Gather} mueve 16\,MB en 1.0676\,s (43.5\,\%). La operación que mueve siete veces menos datos es treinta y siete veces más lenta. La razón está en su naturaleza: el \texttt{Bcast} es una difusión en árbol, que reparte la carga en paralelo entre varios enlaces, mientras que el \texttt{Gather} es una reducción que serializa todo el trabajo en la raíz.
+    \item \textbf{El costo del \texttt{Gather} no lo determina el volumen de datos, sino el número de máquinas que hay que atravesar.} Con el volumen de la raíz constante en 16\,MB, el ancho de banda efectivo cae de 12\,970\,MB/s ($P = 1$, una máquina) a 415\,MB/s ($P = 4$, dos máquinas) y a 15\,MB/s ($P = 8$, tres máquinas). La configuración de $P = 8$ es la primera que cruza una tercera máquina, y es exactamente en ella donde el \texttt{Gather} se desborda.
+    \item \textbf{El cómputo local también empeora al aumentar $P$}: un 22\,\% más con $P = 8$ que con $P = 4$. Con \texttt{slots=3} sobre máquinas de 2 vCPU, tres procesos compiten por dos cores, y como el kernel está limitado por la memoria, esa pérdida de ancho de banda se traduce en más tiempo. En $P = 8$ se pierde rendimiento en las dos etapas a la vez.
+    \item \textbf{La memoria compartida le gana a la distribuida.} Comparando speedups (que son razones internas a cada máquina y no mezclan hardware), OpenMP obtiene $2.81\times$, $3.61\times$ y $3.36\times$ frente a los $2.11\times$, $2.05\times$ y $2.69\times$ de MPI. Y en términos absolutos la mejor configuración MPI es entre $1.38\times$ y $2.00\times$ más lenta que la mejor configuración OpenMP.
+    \item \textbf{El mismo fenómeno cualitativo aparece en los tres casos de estudio.} En OpenMP, con $N = 4000$, el tiempo con $T = 16$ empeora frente a $T = 8$ porque la máquina tiene doce núcleos lógicos; en MPI, con $P = 8$, empeora frente a $P = 4$ porque hay tres procesos por máquina de dos vCPU. Superar la capacidad real del hardware siempre se paga con una pérdida de rendimiento, y esa es la explicación estructural común.
+    \item \textbf{El entorno de medición es parte del resultado.} Dos ejecuciones del mismo script sobre el mismo cluster difirieron hasta $17.8\times$, con el degradamiento concentrado en el cómputo y no en la comunicación: la firma inequívoca de la línea base de cómputo agotada de las instancias de tipo T. Los resultados reportados provienen de una sola ejecución y son internamente consistentes, pero su precisión absoluta está limitada por este hecho.
+\end{enumerate}
 
 \subsection*{Limitaciones}
 
 \begin{itemize}
     \item El cluster del laboratorio usa instancias \texttt{t3.micro}, con 2 vCPU y 1\,GB de RAM cada una. Son máquinas muy modestas y con red de baja latencia comparada con un datacenter real, de modo que los números no son extrapolables a un clúster de producción.
-    \item La partición es solo por filas. Una partición en dos dimensiones, que reparte también las columnas de $B$ entre los procesos, reduce el volumen de la comunicación pero requiere una transposición de $B$ o un algoritmo de multiplicación distinto; no seufló en este trabajo.
-    \item El número de repeticiones (5) es menor que en los casos anteriores (10), por la limitación de tiempo de la sesión de laboratorio.
+    \item La partición es solo por filas. Una partición en dos dimensiones, que reparte también las columnas de $B$ entre los procesos, reduce el volumen de la comunicación pero requiere una transposición de $B$ o un algoritmo de multiplicación distinto; no se hizo en este trabajo.
+    \item El número de repeticiones (2) es menor que en los casos anteriores (10), por la limitación de tiempo de la sesión de laboratorio. Se reporta el mínimo de las dos corridas, que es el estimador menos contaminado por el ruido de la red compartida.
+    \item El valor $N = 4000$ quedó fuera de las tablas: solo se midió en la segunda ejecución, ya degradada, y únicamente para $P = 1$ y $P = 2$. La coherencia del conjunto de datos se antepuso a la completitud.
     \item La máquina virtual donde se validó el código antes de subirlo al cluster es distinta de las del cluster, de modo que las cifras de esa validación solo sirven como prueba de correctitud, no como resultado de desempeño.
+    \item Las comparaciones absolutas con los casos de estudio 1 y 2 se hicieron en hardware distinto, así que son indicativas. La comparación de speedups es válida, porque cada uno es una razón interna a una misma máquina.
+    \item El mecanismo exacto por el que el \texttt{Gather} degrada $27.7\times$ al pasar de dos a tres máquinas no queda determinado por estas mediciones: se midió el efecto, no su causa última.
 \end{itemize}
 
 \subsection*{Trabajo futuro}
 
 \begin{itemize}
+    \item Completar el barrido con $N = 4000$ para las cuatro cantidades de procesos, con las instancias recién arrancadas, para cerrar el rango de tamaños.
     \item Repetir el barrido con más repeticiones y con un número de procesos mayor (hasta los nueve que admite el cluster), para observar dónde se satura el sistema.
     \item Probar la partición en dos dimensiones con transposición previa de $B$, y comparar el volumen de comunicación resultante.
-    \item Medir el ancho de banda efectivo de la red entre nodos para contrastarlo con el mínimo teórico que impone la latencia, y separar así la limitación por ancho de banda de la limitación por latencia.
+    \item Medir el ancho de banda efectivo de la red entre nodos para contrastarlo con el mínimo teórico que impone la latencia, y separar así la limitación por ancho de banda de la limitación por latencia. Es la medición que discriminate entre las causas candidatas del degradamiento del \texttt{Gather}.
+    \item Registrar la asignación real de procesos a nodos con \texttt{mpirun --display map}, para confirmar de forma directa y no solo inferida por las mediciones la distribución que explica la tabla del \texttt{Gather}.
 \end{itemize}

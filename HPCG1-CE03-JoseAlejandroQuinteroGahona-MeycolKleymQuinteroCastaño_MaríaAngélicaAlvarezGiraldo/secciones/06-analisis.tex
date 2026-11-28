@@ -1,12 +1,10 @@
 \section{Análisis de resultados}
 
-\textit{[Pendiente de completar con los datos del cluster. Esta sección contiene el marco del análisis y la interpretación esperable; los números concretos se incorporan al terminar el barrido en el cluster.]}
-
-\subsection{Qué se espera y por qué}
+\subsection{Qué se esperaba y por qué}
 
 La consigna anticipa una \textbf{desaceleración}, y el mecanismo se puede anticipar antes de tener los números, a partir de tres hechos medidos en los casos de estudio anteriores.
 
-\textbf{El kernel está limitado por la memoria, no por el cálculo.} En el caso de estudio 2 se midió con Cachegrind que el acceso a $B$ por columna produce una tasa de fallo de caché L1 del 22.4\%. Eso significa que la mayor parte del tiempo no se gasta en multiplicar, sino en traer datos de la RAM. Un programa limitado por la memoria \emph{no} gana nada al repartirse entre varios procesadores: añadir procesos no aumenta el ancho de banda de memoria disponible, solo reparte un cuello de botella que ya existía.
+\textbf{El kernel está limitado por la memoria, no por el cálculo.} En el caso de estudio 2 se midió con Cachegrind que el acceso a $B$ por columna produce una tasa de fallo de caché L1 del 22.4\,\%. Eso significa que la mayor parte del tiempo no se gasta en multiplicar, sino en traer datos de la RAM. Un programa limitado por la memoria \emph{no} gana nada al repartirse entre varios procesadores: añadir procesos no aumenta el ancho de banda de memoria disponible, solo reparte un cuello de botella que ya existía.
 
 \textbf{En memoria distribuida cada proceso tiene su propia caché.} En el caso de estudio 2, con OpenMP sobre memoria compartida, los doce hilos compartían la misma caché L3 de 12\,MiB. En el cluster, cada nodo tiene la suya, y además el acceso a los datos de otros nodos tiene que atravesar la red. El paralelismo deja de ser gratis: lo que antes era un acierto de caché se convierte en un mensaje.
 
@@ -23,22 +21,106 @@ que \emph{crece} con $P$ y \emph{decrece} con $N$. Es decir: cuantos más proces
 
 El reparto de $A$ es eficiente: cada proceso recibe $1/P$ de la matriz, así que el volumen total de la red es el de una sola matriz. El de $B$ no: cada proceso necesita \emph{todas} las columnas de $B$, porque cada celda de su bloque de $C$ suma sobre una columna completa de $B$.
 
-Eso significa que el \texttt{Bcast} es la única operación cuyo volumen crece con $P$, y con $N = 4000$ son 64\,MB que viajan completos a cada uno de los $P-1$ demás procesos. Con $P = 8$ son 448\,MB, casi siete veces más que la propia matriz.
+Eso significa que el \texttt{Bcast} es la única operación cuyo volumen crece con $P$. Con $N = 2000$ son 16\,MB que viajan completos a cada uno de los $P-1$ demás procesos: con $P = 8$ son 112\,MB en total, casi siete veces la propia matriz. El \texttt{Gather}, en cambio, siempre entrega el mismo volumen a la raíz (los 16\,MB de $C$ completos), repartido en $P$ bloques.
 
-\subsection{Qué distingue este caso del caso de estudio 2}
+\subsection{El resultado central: el speedup deja de crecer con \(P\)}
 
-En el caso de estudio 2, OpenMP sobre memoria compartida dio un speedup de 4.54$\times$ con 8 hilos para $N = 4000$, y la explicación fue que el kernel estaba limitado por la caché compartida. Aquí la misma explicación opera en sentido contrario: al pasar a memoria distribuida, la caché deja de ser compartida y la red introduce una latencia que no existía.
+La primera observación es que \textbf{el speedup nunca alcanza el ideal}: con $P = 4$ se queda en $2.11\times$, $2.05\times$ y $2.69\times$, lejos de $4\times$. La segunda es más importante: \textbf{el speedup baja de $P = 4$ a $P = 8$} en los tres tamaños, y el tiempo total empeora entre un 21\,\% y un 55\,\%.
 
-Por eso es razonable esperar que el speedup con MPI sea \emph{menor} que el de OpenMP en el mismo equipo, y que la diferencia crezca con $P$ (más procesos significan más copias de $B$ travelling). Si las mediciones confirman ese orden, la explicación queda establecida por medición y no por suposición.
+Esa es la desaceleración que anticipaba la consigna, y aparece en la forma más interesante posible: no como un programa paralelo que resulta peor que uno secuencial (el speedup se mantiene por encima de 1 en las cuatro configuraciones y los tres tamaños), sino como un programa paralelo que se \emph{empeora} al añadirle más procesos. El paralelismo tiene un punto óptimo y el cluster lo muestra con claridad: está en $P = 4$, no en el máximo de $P$ disponible.
 
-\subsection{La variable que decide: el balance entre cómputo y red}
+\subsection{La etapa que decide: el \texttt{Gather}, no el \texttt{Bcast}}
 
-Con la instrumentación de la sección 3 se puede medir directamente qué porcentaje del tiempo se va en cada etapa. La hipótesis que la experimento debe poner a prueba es:
+El \texttt{Bcast} de $B$, que mueve 112\,MB en el caso de $P = 8$, se completa en 0.0204\,s: 785\,MB/s por enlace, o 5.5\,GB/s agregados. El \texttt{Gather}, que mueve 16\,MB, se completa en 1.0676\,s: 15\,MB/s en la raíz. \textbf{La etapa que mueve siete veces menos datos es treinta y siete veces más lenta}. Las dos operaciones se comportan de forma radicalmente distinta:
 
 \begin{itemize}
-    \item Para $N$ chicos, el tiempo de comunicación domina y el speedup es menor que 1.
-    \item Para $N$ grandes, el cómputo domina y el speedup se acerca al ideal, aunque sin alcanzarlo.
-    \item El \texttt{Bcast} es la etapa más cara de las tres, y su peso relativo crece con $P$.
+    \item El \texttt{Bcast} es una operación \emph{de difusión}: la implementa Open MPI como un árbol binomial, de modo que la matriz viaja \emph{en paralelo} por varios enlaces a la vez. El tiempo que ve un proceso es el de un solo enlace, no la suma de todos.
+    \item El \texttt{Gather} es una operación \emph{de reducción}: la raíz debe recibir el bloque de cada proceso fuente y además escribirlo en la matriz final. El trabajo se serializa en un único punto, y la raíz es un recurso que no se puede replicar.
 \end{itemize}
 
-Si el comportamiento medido coincide con estas tres predicciones, la causa de la desaceleración está identificada con evidencia.
+\subsection{La causa: el número de máquinas, no el número de procesos}
+
+La tabla~\ref{tab:gather-maquinas} da la clave. El volumen que la raíz recibe en el \texttt{Gather} es el mismo en las cuatro configuraciones (los 16\,MB de $C$), pero el tiempo cambia en tres órdenes de magnitud:
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{|c|c|r|r|r|r|}
+\hline
+\textbf{P} & \textbf{Máquinas}* & \textbf{T\_gather (s)} & \textbf{MB/s en la raíz} & \textbf{Fuentes} & \textbf{MB/s por fuente} \\
+\hline
+1 & 1 & 0.001234 & 12\,970 & 1 & 12\,970 \\
+2 & 1 & 0.003057 & 5\,235 & 2 & 5\,235 \\
+4 & 2 & 0.038504 & 415 & 4 & 104 \\
+8 & 3 & 1.067648 & 15 & 8 & 1.9 \\
+\hline
+\end{tabular}
+\caption{Evolución del \texttt{Gather} con $N = 2000$. El volumen recibido por la raíz es constante (16\,MB); lo que cambia es cuántas máquinas y cuántas fuentes intervienen.}
+\label{tab:gather-maquinas}
+\end{table}
+
+{\footnotesize *Número de máquinas que participan en la ejecución. La política de asignación por defecto de Open MPI (\texttt{--map-by slot}) llena cada máquina antes de pasar a la siguiente, de modo que con $P = 2$ los dos procesos caben en \texttt{wn1}, con $P = 4$ se usan \texttt{wn1} y \texttt{wn2}, y con $P = 8$ intervienen las tres. Esta lectura se deduce de las propias mediciones: con $P = 2$ el \texttt{Gather} se comporta como una copia de memoria (5\,GB/s) y con $P = 4$ como un traslado entre dos máquinas (415\,MB/s).}
+
+La lectura de esa tabla es la explicación que la consigna pedía. \textbf{El costo del \texttt{Gather} no lo determina el volumen de datos, sino cuántas máquinas hay que atravesar y cuántas fuentes hay que atender en la raíz.} El paso de una a dos máquinas cuesta un factor de $8.4$, y el paso de dos a tres máquinas cuesta un factor de $27.7$, con solo el doble de datos. Es decir, la configuración de $P = 8$ es la primera que cruza una \emph{tercera} máquina, y esa es exactamente la configuración en la que el \texttt{Gather} se desborda y el speedup retrocede.
+
+Esto explica además por qué el speedup \emph{sí} crece con $N$ (de $1.36\times$ a $2.69\times$): el costo de la comunicación, que es casi fijo en su parte estructural (latencia y número de saltos), se amortiza sobre un cómputo que crece como $N^3$.
+
+\subsection{El cómputo también empeora: la saturación de las vCPU}
+
+Si el problema fuera solo de red, el tiempo de cómputo local debería bajar o quedarse igual al aumentar $P$. No es así: con $N = 2000$ el cómputo pasa de 1.8957\,s en $P = 4$ a 2.3059\,s en $P = 8$, un 22\,\% más, cuando lo esperable era lo contrario.
+
+La explicación está en la capacidad de las máquinas. Cada \texttt{t3.micro} tiene 2 vCPU, y el archivo de máquinas asigna \texttt{slots=3}: con $P = 8$ se ejecutan tres procesos en \texttt{wn1} y tres en \texttt{wn2}, de modo que tres procesos compiten por dos vCPU. Cada proceso recibe menos de una vCPU efectiva, y como el kernel está limitado por la memoria, esa pérdida de ancho de banda se traduce directamente en más tiempo. Obsérvese que este efecto refuerza al anterior: en $P = 8$ se pierde rendimiento en las dos etapas a la vez.
+
+\subsection{Memoria distribuida frente a memoria compartida}
+
+La comparación más rigurosa con el caso de estudio 2 no es de tiempos absolutos (las dos mediciones se hicieron en hardware distinto), sino de \emph{speedups}, porque un speedup es una razón interna a una misma máquina y por tanto no mezcla hardware:
+
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{N} & \textbf{Speedup OpenMP (CE02)} & \textbf{Speedup MPI (CE03)} \\
+\hline
+500  & 2.81$\times$ & 2.11$\times$ \\
+1000 & 3.61$\times$ & 2.05$\times$ \\
+2000 & 3.36$\times$ & 2.69$\times$ \\
+\hline
+\end{tabular}
+\end{center}
+
+OpenMP gana en los tres tamaños, y la comparación en términos absolutos apunta en la misma dirección: la mejor configuración MPI es entre $1.38\times$ y $2.00\times$ más lenta que la mejor configuración OpenMP. La explicación es la del caso de estudio 2 llevada al revés: con memoria compartida los doce hilos aprovechan una sola caché L3 de 12\,MiB y un solo bus de memoria, y el kernel, que está limitado por la memoria, no tiene más remedio que aprovechar ese ancho de banda compartido. En memoria distribuida cada máquina tiene su propio ancho de banda, pero una parte de los datos tiene que viajar por la red, y la reducción final se serializa en la raíz.
+
+Es notable que \textbf{los dos casos muestren el mismo fenómeno cualitativo}: en OpenMP, con $N = 4000$, el tiempo con $T = 16$ (18.02\,s) empeora frente a $T = 8$ (16.67\,s) porque la máquina tiene doce núcleos lógicos; en MPI, con $P = 8$, el tiempo empeora frente a $P = 4$ porque hay tres procesos por máquina de dos vCPU. En los dos casos, superar la capacidad real del hardware se paga con una pérdida de rendimiento. La estructura de la respuesta es la misma; lo que cambia es dónde está el cuello de botella.
+
+\subsection{Las predicciones frente a lo medido}
+
+Las tres predicciones que se pusieron antes de medir se contrastan con lo medido en la tabla~\ref{tab:predicciones}.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{|p{5.6cm}|p{8.4cm}|}
+\hline
+\textbf{Predicción} & \textbf{Resultado medido} \\
+\hline
+Para $N$ chicos la comunicación domina y el speedup cae por debajo de 1 &
+\textbf{Refutada.} Con $N = 500$ el speedup sigue por encima de 1 en las cuatro configuraciones (entre $1.36\times$ y $2.11\times$) \\
+Para $N$ grandes el cómputo domina y el speedup se acerca al ideal &
+\textbf{Parcialmente confirmada.} El cómputo domina (entre el 50\,\% y el 98\,\% del tiempo), pero el speedup se queda en $2.69\times$ con $P = 4$ y \emph{retrocede} con $P = 8$ \\
+El \texttt{Bcast} es la etapa más cara y su peso relativo crece con $P$ &
+\textbf{Refutada.} Con $P = 8$ y $N = 2000$ el \texttt{Bcast} consume el 0.8\,\% del tiempo total; el \texttt{Gather} consume el 43.5\,\% \\
+\hline
+\end{tabular}
+\caption{Contraste entre las predicciones previas a la medición y los resultados del barrido.}
+\label{tab:predicciones}
+\end{table}
+
+Dos de las tres predicciones se refutan y una se confirma solo a medias. Lo importante no es el resultado de cada una, sino que \textbf{el mecanismo real resultó ser otro}: donde se esperaba una penalización por volumen de datos aparece una penalización por número de máquinas y por saturación de las vCPU, y el \texttt{Gather} en lugar del \texttt{Bcast} es la etapa que decide.
+
+\subsection{Una advertencia sobre el entorno de medición}
+
+El barrido se ejecutó dos veces con el mismo script y el mismo cluster, y los dos resultados no son comparables (sección~\ref{sec:variabilidad}). El degradamiento de la segunda ejecución estuvo concentrado en el \emph{cómputo} y no en la comunicación, lo que descarta una causa de red y apunta a la línea base de cómputo agotada de las instancias de tipo T. Dos consecuencias se derivan de esto:
+
+\begin{itemize}
+    \item Los resultados reportados en el capítulo anterior son internamente consistentes (las doce configuraciones provienen de una misma ejecución, con el mismo estado del cluster), de modo que las comparaciones \emph{dentro} del barrido son válidas.
+    \item En cambio, las cifras absolutas de este capítulo tienen una incertidumbre adicional del orden de la variabilidad observada, y las comparaciones con otras máquinas (capítulo~\ref{sec:comparacion}) deben leerse como indicativas y no como exactas.
+\end{itemize}
