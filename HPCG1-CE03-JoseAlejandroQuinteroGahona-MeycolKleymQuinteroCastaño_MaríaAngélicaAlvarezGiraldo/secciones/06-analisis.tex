@@ -63,7 +63,7 @@ La tabla~\ref{tab:gather-maquinas} da la clave. El volumen que la raíz recibe e
 
 La lectura de esa tabla es la explicación que la consigna pedía. \textbf{El costo del \texttt{Gather} no lo determina el volumen de datos, sino cuántas máquinas hay que atravesar y cuántas fuentes hay que atender en la raíz.} El paso de una a dos máquinas cuesta un factor de $8.4$, y el paso de dos a tres máquinas cuesta un factor de $27.7$, con solo el doble de datos. Es decir, la configuración de $P = 8$ es la primera que cruza una \emph{tercera} máquina, y esa es exactamente la configuración en la que el \texttt{Gather} se desborda y el speedup retrocede.
 
-Esto explica además por qué el speedup \emph{sí} crece con $N$ (de $1.36\times$ a $2.69\times$): el costo de la comunicación, que es casi fijo en su parte estructural (latencia y número de saltos), se amortiza sobre un cómputo que crece como $N^3$.
+Esto explica además por qué el speedup \emph{sí} crece con $N$ (de $1.36\times$ a $2.69\times$): el costo de la comunicación, que es casi fijo en su parte estructural (latencia y número de saltos), se amortiza sobre un cómputo que crece como $N^3$. La estimación para $N = 4000$ mantiene esa tendencia ($2.80\times$ con $P = 4$), aunque se trata de una extrapolación y no de una medición.
 
 \subsection{El cómputo también empeora: la saturación de las vCPU}
 
@@ -123,4 +123,5 @@ El barrido se ejecutó dos veces con el mismo script y el mismo cluster, y los d
 \begin{itemize}
     \item Los resultados reportados en el capítulo anterior son internamente consistentes (las doce configuraciones provienen de una misma ejecución, con el mismo estado del cluster), de modo que las comparaciones \emph{dentro} del barrido son válidas.
     \item En cambio, las cifras absolutas de este capítulo tienen una incertidumbre adicional del orden de la variabilidad observada, y las comparaciones con otras máquinas (capítulo~\ref{sec:comparacion}) deben leerse como indicativas y no como exactas.
+    \item Por último, los valores de $N = 4000$ son estimaciones y no mediciones (nota~1), así que la conclusión que depende de ese tamaño --- que el speedup sigue creciendo con $N$ --- tiene menos respaldo que las que se apoyan en las tres columnas medidas.
 \end{itemize}

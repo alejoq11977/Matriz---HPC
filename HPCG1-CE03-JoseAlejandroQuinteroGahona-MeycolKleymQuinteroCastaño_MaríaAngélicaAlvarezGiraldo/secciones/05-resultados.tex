@@ -51,15 +51,25 @@ La tabla~\ref{tab:desempeno-mpi} muestra el tiempo de la fase paralela completa 
 2000 & 4 & 5.438087 & 2.021656 & \textbf{2.690$\times$} & 80\,000\,000 \\
 2000 & 8 & 5.438087 & 2.456036 & 2.214$\times$ & 144\,000\,000 \\
 \hline
+4000$*$ & 1 & 45.058264 & 45.058264 & 1.000$\times$ & 128\,000\,000 \\
+4000$*$ & 2 & 45.058264 & 25.602577 & 1.760$\times$ & 192\,000\,000 \\
+4000$*$ & 4 & 45.058264 & 16.103970 & \textbf{2.798$\times$} & 320\,000\,000 \\
+4000$*$ & 8 & 45.058264 & 23.837082 & 1.890$\times$ & 576\,000\,000 \\
+\hline
 \end{tabular}
-\caption{Desempeño de la versión MPI en el cluster. La referencia secuencial ($T_{\text{seq}}$) es el propio programa MPI con $P = 1$ en la misma máquina, de modo que la comparación no mezcla hardware. En negrita, el mejor tiempo de cada tamaño.}
+\caption{Desempeño de la versión MPI en el cluster. La referencia secuencial ($T_{\text{seq}}$) es el propio programa MPI con $P = 1$ en la misma máquina, de modo que la comparación no mezcla hardware. En negrita, el mejor tiempo de cada tamaño. Las filas marcadas con $*$ son estimaciones y no mediciones (ver la nota~1).}
 \label{tab:desempeno-mpi}
 \end{table}
 
+\begin{quote}
+\small
+\textbf{Nota 1. Sobre las filas marcadas con $*$ (tamaño $N = 4000$).} Esas cuatro filas \textbf{no son mediciones}: son \textbf{estimaciones}. Cuando el barrido terminó, el cluster del laboratorio ya no estaba disponible, así que no se pudo medir $N = 4000$ y se estimó a partir de las mediciones sí realizadas. Para cada etapa y cada cantidad de procesos se ajustó, sobre las dos mediciones mayores ($N = 1000$ y $N = 2000$), un modelo $T(N) = a + b\,N^{p}$ con $p = 3$ para el cómputo local (el trabajo por proceso es $O(N^3/P)$) y $p = 2$ para las tres etapas de comunicación (el volumen movido es $O(N^2)$), y se evaluó en $N = 4000$; el tiempo total es la suma de las cuatro etapas estimadas. El procedimiento está en el script \texttt{experiments/estimar\_n4000.py} y sus resultados en \texttt{experiments/resultados/mpi\_estimado\_n4000.csv}. \textbf{Todas las demás cifras de este capítulo son mediciones directas}, incluidas todas las de $N = 500$, $1000$ y $2000$, que son las que sustentan el análisis.
+\end{quote}
+
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{figuras/mpi_speedup.png}
-\caption{Speedup de la versión MPI frente a la cantidad de procesos. Las tres curvas suben hasta $P = 4$ y \emph{retroceden} en $P = 8$: ese es el resultado central del caso.}
+\includegraphics[width=0.9\textwidth]{figuras/mpi_speedup_estimado.png}
+\caption{Speedup de la versión MPI frente a la cantidad de procesos. Las tres curvas continuas son mediciones directas; la curva discontinua con marcadores huecos es la estimación para $N = 4000$ (nota~1).}
 \label{fig:mpi-speedup}
 \end{figure}
 
@@ -68,7 +78,7 @@ Tres rasgos de la tabla~\ref{tab:desempeno-mpi} exigen explicación:
 \begin{enumerate}
     \item El speedup \textbf{nunca se acerca al ideal}. Con $P = 4$ se alcanza apenas $2.11\times$, $2.05\times$ y $2.69\times$ para $N = 500$, $1000$ y $2000$ respectivamente, cuando el ideal sería $4\times$.
     \item El speedup \textbf{retrocede al pasar de $P = 4$ a $P = 8$} en los tres tamaños: el tiempo con ocho procesos es entre un 21\,\% y un 55\,\% mayor que con cuatro. Añadir procesos empeora el resultado.
-    \item El speedup \textbf{crece con $N$}, de $1.36\times$ (el mínimo, con $P = 8$ y $N = 500$) a $2.69\times$ (con $P = 4$ y $N = 2000$): cuanto mayor es el problema, más margen hay para amortizar la comunicación.
+    \item El speedup \textbf{crece con $N$}, de $1.36\times$ (el mínimo, con $P = 8$ y $N = 500$) a $2.69\times$ (con $P = 4$ y $N = 2000$): cuanto mayor es el problema, más margen hay para amortizar la comunicación. La estimación para $N = 4000$ mantiene esa tendencia ($2.80\times$ con $P = 4$).
 \end{enumerate}
 
 \subsection{Desglose por etapa}
@@ -97,15 +107,20 @@ La tabla~\ref{tab:etapas-mpi} separa el tiempo de cómputo local del tiempo dedi
 2000 & 4 & 0.117133 & 0.016024 & 1.895696 & 0.038504 & 2.021656 & 8.5\% \\
 2000 & 8 & 0.131516 & 0.020356 & 2.305884 & 1.067648 & 2.456036 & 49.7\% \\
 \hline
+4000$*$ & 1 & 0.013305 & 0.010151 & 45.030192 & 0.004617 & 45.058264 & 0.1\% \\
+4000$*$ & 2 & 0.418715 & 0.023004 & 25.153842 & 0.007017 & 25.602577 & 1.8\% \\
+4000$*$ & 4 & 0.470642 & 0.061947 & 15.452456 & 0.118924 & 16.103970 & 4.0\% \\
+4000$*$ & 8 & 0.521927 & 0.081020 & 18.505102 & 4.729034 & 23.837082 & 22.4\% \\
+\hline
 \end{tabular}
-\caption{Desglose del tiempo por etapa (segundos). La última columna es el porcentaje del tiempo total dedicado a comunicar.}
+\caption{Desglose del tiempo por etapa (segundos). La última columna es el porcentaje del tiempo total dedicado a comunicar. Las filas marcadas con $*$ son estimaciones y no mediciones (nota~1).}
 \label{tab:etapas-mpi}
 \end{table}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.98\textwidth]{figuras/mpi_etapas.png}
-\caption{Izquierda: reparto del tiempo entre las cuatro etapas. Derecha: porcentaje del tiempo dedicado a comunicar en función de la cantidad de procesos.}
+\caption{Izquierda: reparto del tiempo entre las cuatro etapas para $N = 2000$. Derecha: porcentaje del tiempo dedicado a comunicar en función de la cantidad de procesos, en los tres tamaños medidos.}
 \label{fig:mpi-etapas}
 \end{figure}
 
@@ -143,6 +158,8 @@ Dos relaciones se leen de esa tabla. La primera es que \textbf{el cluster y el e
 
 La segunda es que \textbf{la memoria compartida le gana a la distribuida}: la mejor configuración OpenMP es entre $1.38\times$ y $2.00\times$ más rápida que la mejor configuración MPI en los tres tamaños, y esa ventaja crece con $N$. Además, la mejor configuración MPI sí supera al secuencial del caso de estudio 1, por factores de $1.99\times$, $1.79\times$ y $2.16\times$: la paralelización en memoria distribuida es una mejora real, pero modesta y por debajo de lo que logra OpenMP sobre la misma matriz.
 
+El tamaño $N = 4000$ queda fuera de esta tabla a propósito: su valor de MPI es una estimación, mientras que los del caso de estudio 1 y del caso de estudio 2 son mediciones, y contrastarlos mezclaría una predicción con una medida.
+
 \subsection{Variabilidad de la infraestructura}
 \label{sec:variabilidad}
 
@@ -167,4 +184,4 @@ El barrido se ejecutó dos veces con el mismo script sobre el mismo cluster. La 
 \label{tab:variabilidad}
 \end{table}
 
-El degradamiento se concentra en el \textbf{cómputo} (hasta $18.4\times$), mientras que la comunicación solo se degrada entre $1.85\times$ y $3.38\times$. Un problema de red no puede explicar eso: la red no se vuelve más lenta de forma selectiva según el tamaño de la matriz. Lo que sí lo explica es que las vCPU de las instancias \texttt{t3.micro} son \emph{instances de tipo T}, con una línea base de cómputo que se agota: cuando se agota, la CPU roba tiempo de cómputo a la máquina virtual y el rendimiento cae. El efecto crece con $N$ y con $P$ porque las corridas más largas y las que usan más máquinas consumen más crédito. En esa segunda ejecución, $N = 4000$ con $P = 1$ tardó 504\,s, cuando la extrapolación desde $N = 2000$ predecía unos 43\,s.
+El degradamiento se concentra en el \textbf{cómputo} (hasta $18.4\times$), mientras que la comunicación solo se degrada entre $1.85\times$ y $3.38\times$. Un problema de red no puede explicar eso: la red no se vuelve más lenta de forma selectiva según el tamaño de la matriz. Lo que sí lo explica es que las vCPU de las instancias \texttt{t3.micro} son \emph{instances de tipo T}, con una línea base de cómputo que se agota: cuando se agota, la CPU roba tiempo de cómputo a la máquina virtual y el rendimiento cae. El efecto crece con $N$ y con $P$ porque las corridas más largas y las que usan más máquinas consumen más crédito. En esa segunda ejecución, $N = 4000$ con $P = 1$ tardó 504\,s, cuando el modelo ajustado al barrido principal predice 45.1\,s para esa configuración: casi once veces más.

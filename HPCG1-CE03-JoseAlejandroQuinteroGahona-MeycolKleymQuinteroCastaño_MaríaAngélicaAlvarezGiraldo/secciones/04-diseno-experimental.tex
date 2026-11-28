@@ -42,7 +42,7 @@ Esta tabla es central para el análisis del capítulo siguiente: el número de m
 
 \begin{itemize}
     \item \textbf{Cantidad de procesos} ($P$): 1, 2, 4 y 8. El valor $P = 1$ corresponde al programa MPI corriendo con un solo proceso, y es la referencia del speedup.
-    \item \textbf{Tamaño de la matriz} ($N$): 500, 1000 y 2000, los tres primeros del caso de estudio 2, para que la comparación sea directa. El cuarto (4000) solo se midió en la segunda ejecución del barrido, ya degradada, y únicamente para $P = 1$ y $P = 2$, por lo que quedó fuera de las tablas (sección~\ref{sec:variabilidad}).
+    \item \textbf{Tamaño de la matriz} ($N$): 500, 1000 y 2000, los tres primeros del caso de estudio 2, para que la comparación sea directa, más $N = 4000$ \emph{estimado}. Ese último tamaño no se pudo medir: cuando terminó el barrido el cluster del laboratorio ya no estaba disponible, de modo que sus valores se obtuvieron extrapolando un modelo ajustado a las mediciones realizadas (nota~1).
     \item \textbf{Variable medida}: tiempo de la fase paralela completa, desglosado en sus cuatro etapas.
     \item \textbf{Repeticiones}: 2 por configuración, y se reporta el \textbf{mínimo} de las dos. En un cluster compartido el tiempo de MPI está dominado por la cola de la red y por el estado de la infraestructura, de modo que el mínimo es la estimación menos contaminada por ese ruido. Los casos de estudio 1 y 2 usaron 10 repeticiones y la mediana, así que este caso es el de menor precisión de los tres.
     \item \textbf{Semilla}: 42.
