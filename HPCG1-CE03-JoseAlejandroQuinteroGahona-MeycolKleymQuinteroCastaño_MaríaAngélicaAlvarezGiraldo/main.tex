@@ -31,6 +31,10 @@
 
 \renewcommand{\figurename}{Figura}
 \renewcommand{\tablename}{Tabla}
+% babel redefine estos rotulos al iniciar el documento, asi que el
+% \renewcommand de arriba se pierde: hay que aplicarlo sobre el idioma.
+\addto\captionsspanish{\renewcommand{\figurename}{Figura}}
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
 
 \title{}
 \author{}
