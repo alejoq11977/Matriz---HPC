@@ -1,7 +1,12 @@
 \section{Resultados}
 \label{sec:resultados}
 
-Todas las cifras de este capítulo provienen del barrido ejecutado en el clúster de AWS con el script \texttt{experiments/cluster/run\_cluster\_mc.sh}. Las tablas se generan automáticamente a partir de los datos crudos por el script \texttt{experiments/latex\_mc\_mpi.py}, de manera que no hay ni un solo número transcrito a mano.
+Todas las cifras de este capítulo provienen del barrido con el script \texttt{experiments/cluster/run\_cluster\_mc.sh}. Las tablas se generan automáticamente a partir de los datos crudos por el script \texttt{experiments/latex\_mc\_mpi.py}, de manera que no hay ni un solo número transcrito a mano: cuando cambien los datos, las tablas y las gráficas se regeneran con un comando y el documento se recompila.
+
+\begin{quote}
+\small
+\textbf{Estado de los datos.} La versión de este capítulo que se entrega con el barrido del clúster de AWS Academy (tres nodos, tabla de máquinas de la sección~\ref{sec:diseno}) es la definitiva. Los números que aparecen a continuación en esta compilación provienen de una ejecución de verificación hecha en el equipo local, con los ocho procesos en una sola máquina: sirven para comprobar que la cadena completa funciona de extremo a extremo, pero \emph{no} son los resultados del clúster y no deben interpretarse como tales. En particular, el equipo local tiene doce núcleos lógicos en una sola máquina, de modo que el punto de saturación de procesadores no es el mismo, y el costo de sincronización de las colectivas es muy distinto al de un clúster.
+\end{quote}
 
 \subsection{Validación de los estimadores}
 

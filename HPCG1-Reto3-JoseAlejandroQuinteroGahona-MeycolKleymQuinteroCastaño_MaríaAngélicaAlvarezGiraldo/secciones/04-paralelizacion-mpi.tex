@@ -7,7 +7,7 @@ Esta es la sección central del reto. El enunciado pide \emph{analizar} las opci
 
 Cada muestra es independiente de las demás: un dardo no sabe nada del dardo anterior, y el contador de aciertos es la única información que hay que combinar al final. En la jerga, el problema es \emph{embarrassingly parallel}: no hay dependencia, no hay Communicate, no hay reparto irregular del trabajo.
 
-La consecuencia práctica es que \textbf{la única comunicación necesaria es una reducción de un entero}. Cada proceso cuenta sus aciertos localmente y al final se suman. No hay datos que repartir (no hay matriz que enviar), no hay datos que reunir más allá de ese contador, y no hay sincronización intermedias.
+La consecuencia práctica es que \textbf{la única comunicación necesaria es una reducción de un entero}. Cada proceso cuenta sus aciertos localmente y al final se suman. No hay datos que repartir (no hay matriz que enviar), no hay datos que reunir más allá de ese contador, y no hay sincronizaciones intermedias.
 
 De aquí sale la diferencia de fondo con el caso de estudio 3 (multiplicación de matrices con MPI): allí el \texttt{Bcast} de una matriz de 16\,MB movía el 112\,MB con ocho procesos y el \texttt{Gather} se llevaba el 43\,\% del tiempo. Aquí la comunicación es un entero de 8 bytes. \textbf{La hipótesis por defecto es que la red es irrelevante}, y el trabajo de esta sección es comprobarla en lugar de suponerla.
 
@@ -61,6 +61,8 @@ En las tres opciones la comunicación es la misma y es mínima:
 Ninguna de las dos mueve una cantidad de datos que dependa de $N$ ni de $P$. Sobre una red con un ancho de banda de $1$\,GB/s, mover 72 bytes (ocho procesos) lleva nanosegundos. La conclusión del análisis es que \textbf{en este problema la comunicación no es un factor de desempeño}, y por lo tanto cualquier diferencia de speedup observada tendrá que explicarse por otra causa: el costo del arranque de los procesos, el reparto de muestras entre máquinas, la saturación de los procesadores o el estado del clúster.
 
 Esa predicción es comprobable, y por eso el programa mide por separado el tiempo de cómputo local y el tiempo de la reducción. Si la predicción es correcta, la segunda cantidad será un porcentaje minúsculo del total.
+
+Hay un matiz que conviene tener presente al medirlo, porque es la diferencia entre la predicción y su comprobación. \textbf{El tiempo de una operación colectiva no es solo el tiempo de mover los datos: incluye la sincronización.} Todos los procesos tienen que coincidir en la reducción, así que el tiempo medido es, como mínimo, el que tarda el más lento en llegar al punto de encuentro. Cuando todos los procesos viven en el mismo nodo la transferencia es por memoria compartida y muy rápida, pero la sincronización queda determinada por el estado de la máquina: si hay más procesos ejecutándose que procesadores, la espera se alarga aunque los datos sean ocho bytes. Ese es un costo que el volumen de datos no explica, y por eso conviene medirlo en lugar de deducirlo.
 
 \subsection{Reparto de carga y su relación con el número de máquinas}
 
