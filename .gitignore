@@ -33,3 +33,7 @@ mpi_resultados.tar.gz
 
 # Hostfile que genera el script de cluster
 hosts
+
+# Cache de Python
+__pycache__/
+*.pyc
