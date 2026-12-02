@@ -1,0 +1,145 @@
+RETO 3 - MONTE CARLO CON MPI EN EL CLUSTER DE AWS
+Instrucciones para quien ejecuta las mediciones en el cluster
+================================================================
+
+Este texto se puede copiar y pegar tal cual en un chat o un correo.
+
+
+--------------------------------------------------------------------
+1. ANTES DE EMPEZAR
+--------------------------------------------------------------------
+
+a) Las cuatro instancias del cluster deben estar EN EJECUCION (las cuatro,
+   incluida la head). Si alguna esta detenida, arrancarla desde la consola.
+
+b) Open MPI debe estar instalado en la head y en los tres trabajadores.
+   Son los pasos 6 y 7 de la guia del laboratorio (copiar las claves SSH
+   entre las maquinas e instalar openmpi-bin libopenmpi-dev).
+
+c) IMPORTANTE: arrancar las instancias justo antes de medir. Las
+   instancias t3.micro tienen una linea base de computo que se agota, y
+   cuando se agota los tiempos se degradanmucho (en el caso de estudio 3
+   una segunda ejecucion salio hasta 17.8 veces mas lenta). El barrido
+   tarda unos 30 minutos, asi que hay margen de sobra.
+
+
+--------------------------------------------------------------------
+2. LOS COMANDOS
+--------------------------------------------------------------------
+
+Desde la consola del laboratorio, entrar al head por SSH (en Windows, con
+PuTTY y la llave labsuser.ppk; en Linux/Mac, con ssh):
+
+    Host Name:  ubuntu@<IP_PUBLICA_DE_HEAD>
+    Puerto:     22
+    Connection -> SSH -> Auth -> Credentials -> Private key file: labsuser.ppk
+
+Ya dentro, cambiar al usuario de trabajo:
+
+    sudo -iu cluster
+
+El prompt debe quedar como  cluster@ip-172-31-0-50
+
+Entonces, y solo entonces, estos cuatro comandos:
+
+    cd ~
+    git clone -b reto3-montecarlo-mpi https://github.com/alejoq11977/Matriz---HPC.git
+    cd Matriz---HPC
+    bash experiments/cluster/run_cluster_mc.sh
+
+Tarda entre 30 y 60 minutos, dependiendo de la carga del laboratorio.
+
+NO INTERRUMPIR el script: los datos se van escribiendo en el CSV a medida
+que se miden, pero es mejor que llegue al final.
+
+
+--------------------------------------------------------------------
+3. COMO SE VERIFICA QUE SALIO BIEN
+--------------------------------------------------------------------
+
+Al terminar, el script imprime la lista de archivos generados. Antes de
+bajar nada, hay que comprobar dos cosas en la salida del paso [5/6]:
+
+  - Las cuatro lineas legitimas deben decir VALIDO:
+
+        dartboard/reparto: ... -> VALIDO
+        dartboard/replicar: ... -> VALIDO
+        buffon/reparto: ... -> VALIDO
+        buffon/replicar: ... -> VALIDO
+
+  - Las dos lineas de control deben decir que NO son validas:
+
+        dartboard/misma_semilla (control): ... -> valido=0 (se espera 0)
+        buffon/misma_semilla (control): ... -> valido=0 (se espera 0)
+
+La estrategia "misma_semilla" es un contraejemplo deliberado: todos los
+procesos usan el mismo flujo aleatorio, asi que el tiempo baja pero la
+estimacion no mejora. Que falle la validacion es lo esperado y es la
+evidencia de que el protocolo funciona.
+
+Si alguna de las cuatro lineas legitimas dice FALLO, hay que parar y
+avisar: no se baja nada, porque los tiempos no sirven.
+
+Si el script se queja de que matplotlib no esta instalado, se puede
+ignorar: los CSV ya estan escritos y las graficas se generan despues en
+el equipo principal.
+
+
+--------------------------------------------------------------------
+4. BAJAR LOS RESULTADOS
+--------------------------------------------------------------------
+
+En el head (el prompt cluster@...), empaquetar:
+
+    tar czf ~/mc_mpi_resultados.tar.gz experiments/resultados/mc_mpi_*.csv experiments/resultados/mc_mpi_*.png
+
+En el PC propio, fuera de SSH, bajar el archivo:
+
+    # Con PuTTY:
+    pscp ubuntu@<IP_PUBLICA_HEAD>:/home/ubuntu/mc_mpi_resultados.tar.gz .
+
+    # O con scp, si el puerto 22 esta abierto desde el PC:
+    scp ubuntu@<IP_PUBLICA_HEAD>:/home/ubuntu/mc_mpi_resultados.tar.gz .
+
+Ojo: el archivo queda en el home del usuario ubuntu (el que entro por
+PuTTY), porque el tar de arriba corre como cluster pero el home de ubuntu
+es /home/ubuntu. Si se prefiere bajarlo como cluster, cambiar la ruta del
+tar a ~/mc_mpi_resultados.tar.gz y bajarlo de
+/home/cluster/mc_mpi_resultados.tar.gz.
+
+NO descomprimir todavia. El archivo tal cual es lo que hay que devolver.
+
+
+--------------------------------------------------------------------
+5. QUE HAY QUE DEVOLVER
+--------------------------------------------------------------------
+
+El archivo  mc_mpi_resultados.tar.gz
+
+En el chat, con una linea de texto que diga si el barrido salio bien
+(si las cuatro lineas legitimas dijeron VALIDO y las dos de control
+dijeron valido=0).
+
+Dentro van estos archivos:
+
+    mc_mpi_raw.csv          todas las corridas en crudo (lo importante)
+    mc_mpi_validacion.csv   la validacion de los estimadores
+    mc_mpi_speedup.csv      speedup y eficiencia
+    mc_mpi_eficiencia.csv   desglose del tiempo por fase
+    mc_mpi_precision.csv    dispersion del estimador
+    mc_mpi_speedup.png      graficas (opcionales: se pueden regenerar)
+
+
+--------------------------------------------------------------------
+6. APAGAR EL CLUSTER
+--------------------------------------------------------------------
+
+Cuando terminen las mediciones, desde la consola de AWS:
+
+  1. Seleccionar las cuatro instancias
+  2. Estado de la instancia -> DETENER   (no "Terminar", que las borra)
+  3. Confirmar con Detener
+
+Asi no se gastan los creditos del laboratorio. Para volver a trabajar
+hay que arrancarlas de nuevo: la IP publica de la head cambia, pero las
+IPs privadas (.50 a .53) no, asi que todo lo demas sigue igual.
