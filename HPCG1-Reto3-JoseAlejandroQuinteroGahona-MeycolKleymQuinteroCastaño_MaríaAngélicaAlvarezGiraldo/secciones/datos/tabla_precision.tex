@@ -1,0 +1,12 @@
+\begin{tabular}{|l|l|c|r|r|r|r|l|}
+\hline
+\textbf{Algoritmo} & \textbf{Estrategia} & \textbf{P} & \textbf{$\sigma$ nominal} & \textbf{desv. observada} & \textbf{ratio} & \textbf{ratio rangos} & \textbf{Veredicto} \\
+\hline
+dartboard & reparto & 4 & 0.0005193 & 0.0005451 & 1.050 & 1.076 & OK \\
+dartboard & replicar & 4 & 0.0002597 & 0.0002859 & 1.101 & 1.044 & OK \\
+buffon & reparto & 4 & 0.0007506 & 0.0008442 & 1.125 & 0.970 & OK \\
+buffon & replicar & 4 & 0.0003753 & 0.0003953 & 1.053 & 1.029 & OK \\
+dartboard & misma\_semilla & 4 & 0.0005193 & 0.0012574 & 2.421 & 0.000 & FALLA \\
+buffon & misma\_semilla & 4 & 0.0007506 & 0.0014035 & 1.870 & 0.000 & FALLA \\
+\hline
+\end{tabular}

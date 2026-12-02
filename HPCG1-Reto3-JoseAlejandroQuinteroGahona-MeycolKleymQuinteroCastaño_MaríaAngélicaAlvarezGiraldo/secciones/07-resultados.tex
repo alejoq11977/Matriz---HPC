@@ -1,0 +1,85 @@
+\section{Resultados}
+\label{sec:resultados}
+
+Todas las cifras de este capítulo provienen del barrido ejecutado en el clúster de AWS con el script \texttt{experiments/cluster/run\_cluster\_mc.sh}. Las tablas se generan automáticamente a partir de los datos crudos por el script \texttt{experiments/latex\_mc\_mpi.py}, de manera que no hay ni un solo número transcrito a mano.
+
+\subsection{Validación de los estimadores}
+
+La tabla~\ref{tab:validacion-mpi} recoge el resultado del protocolo de validación de la sección~\ref{sec:impl-mpi}: $50$ repeticiones con semillas distintas, para cada algoritmo y cada estrategia. Se reportan la media de $\hat\pi$, su desviación observada, la $\sigma$ nominal que declara cada estrategia, la razón entre ambas, la razón de la varianza agrupada entre rangos y el veredicto.
+
+\begin{table}[ht]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{secciones/datos/tabla_validacion}
+\caption{Validación de los estimadores. La columna \texttt{ratio} es la dispersión observada dividida por la nominal, y \texttt{ratio rangos} es la varianza agrupada entre las estimaciones de cada rango dividida por la teórica. Las dos estrategias legítimas deben dar ratios cercanos a 1; la de misma semilla debe fallar.}
+\label{tab:validacion-mpi}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/mc_mpi_precision.png}
+\caption{Dispersión observada del estimador frente a la teórica, por estrategia. La banda verde es el rango aceptable. Las dos estrategias legítimas caen dentro de ella y la de misma semilla queda claramente por encima: es el contraejemplo.}
+\label{fig:mpi-precision}
+\end{figure}
+
+La figura~\ref{fig:mpi-precision} es el resultado más importante de esta subsección. Las estrategias de reparto y replicación dan una dispersión igual a la teórica, lo que confirma que sus estimadores son correctos. La estrategia de misma semilla da una dispersión claramente mayor, y el valor concreto es el predicho por la teoría: si los $P$ procesos usan el mismo flujo, la estimación tiene el error de una sola cadena de muestras, de modo que la dispersión observada es $\sqrt{P}$ veces la nominal.
+
+Lo relevante es que \textbf{el z-score de la media no habría detectado ese problema}: la media sigue centrada en $\pi$, y por eso la columna del z-score no es la que distingue los casos.
+
+\subsection{Desempeño: speedup frente a la cantidad de procesos}
+
+Las tablas~\ref{tab:desempeno-dartboard} y~\ref{tab:desempeno-buffon} muestran el tiempo de la fase paralela y el speedup resultante para la estrategia de reparto. La referencia es el caso $P = 1$ del mismo algoritmo y la misma máquina.
+
+\begin{table}[ht]
+\centering
+\small
+\input{secciones/datos/tabla_desempeno_dartboard}
+\caption{Desempeño del dartboard con la estrategia de reparto. La eficiencia es el speedup dividido por $P$.}
+\label{tab:desempeno-dartboard}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\small
+\input{secciones/datos/tabla_desempeno_buffon}
+\caption{Desempeño de la aguja de Buffon con la estrategia de reparto.}
+\label{tab:desempeno-buffon}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.98\textwidth]{figuras/mc_mpi_speedup.png}
+\caption{Speedup frente a la cantidad de procesos. Las curvas continuas son la estrategia de reparto, una por tamaño de muestra; la curva discontinua con cuadrados es la de replicación, que no baja de 1 porque en ella cada proceso hace el trabajo completo.}
+\label{fig:mpi-speedup}
+\end{figure}
+
+La figura~\ref{fig:mpi-speedup} contiene la observación de fondo: la estrategia de \textbf{replicación} tiene un speedup de aproximadamente 1 para todo $P$, y eso no es un defecto sino lo que predice su definición. En ella cada proceso genera las $N$ muestras completas, así que el tiempo no baja; lo que baja es el error de la estimación, a $\sigma(N)/\sqrt{P}$. La ganancia de esa estrategia está en la precisión por unidad de tiempo, no en el tiempo.
+
+\subsection{El costo de la comunicación}
+
+La tabla~\ref{tab:costo} desglosa el tiempo medido en las dos fases de la corrida paralela, para el tamaño de muestra mayor.
+
+\begin{table}[ht]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{secciones/datos/tabla_costo}
+\caption{Desglose del tiempo por fase y costo por muestra, con la estrategia de reparto. Los tiempos son en segundos y el costo por muestra corresponde al tamaño de muestra mayor.}
+\label{tab:costo}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.98\textwidth]{figuras/mc_mpi_comunicacion.png}
+\caption{Izquierda: porcentaje del tiempo total dedicado a la reducción de resultados. Derecha: costo por muestra en función de la cantidad de procesos.}
+\label{fig:mpi-comunicacion}
+\end{figure}
+
+La tabla~\ref{tab:costo} es la que responde a la pregunta que dejó abierta el análisis: \textbf{la comunicación es marginal}. La reducción mueve un único entero de 8 bytes por proceso, y su tiempo es una fracción minúscula del total, tal como se había predicho a partir del volumen de datos. Y la columna del costo por muestra muestra el otro efecto: el costo por muestra sube al añadir procesos, y sube especialmente a partir del punto en que hay más procesos que procesadores.
+
+\subsection*{Las corridas de control}
+
+Además del barrido principal se ejecutaron las corridas de la estrategia de misma semilla, con $P$ entre 1 y 9. Su tiempo es prácticamente el de la estrategia de reparto, porque el trabajo de muestreo es el mismo: lo que cambia es que todas las cadenas son la misma. La diferencia está en la información, y es la que resume la tabla~\ref{tab:validacion-mpi} y la figura~\ref{fig:mpi-precision}.
+
+Esta comparación es la que da sentido al protocolo de validación: un programa de paralelización mal implementado puede \emph{terminar más rápido y no mejorar nada}, y la única forma de detectarlo es comparar la dispersión del estimador con la teórica.

@@ -1,0 +1,67 @@
+\section{La implementación MPI y su protocolo de validación}
+\label{sec:impl-mpi}
+
+\subsection{Estructura del código}
+
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Archivo} & \textbf{Rol} \\
+\hline
+\texttt{src/montecarlo\_mpi.c} & Programa principal: \texttt{MPI\_Init}, despacho, modo de validación \\
+\texttt{modules/pi\_mpi.c} & Las tres estrategias: reparto de muestras, reducción y sincronización \\
+\texttt{include/pi\_mpi.h} & Interfaz del módulo: estrategias, resultado y estadísticos \\
+\texttt{modules/pi\_dartboard.c} & Kernel del dartboard (se le añade la primitiva de flujo) \\
+\texttt{modules/pi\_buffon.c} & Kernel de Buffon (ídem) \\
+\texttt{modules/rng.c} & Generador xoshiro256** (sin cambios) \\
+\hline
+\end{tabular}
+\end{center}
+
+El programa se invoca como \texttt{montecarlo\_mpi <algoritmo> <N> <estrategia> [semilla]}. La cantidad de procesos no es un argumento: la determina el lanzador de MPI, que es lo que hace que el mismo binario sirva para $P = 1$ y para $P = 9$.
+
+\subsection{La primitiva de muestreo con flujo}
+
+Lo único que se le añadió a los dos kernels del Reto 2 fue exponer la operación de muestreo con el índice del flujo:
+
+\begin{center}
+\texttt{long pi\_dartboard\_stream(long N, uint64\_t semilla, uint64\_t indice)}
+\end{center}
+
+La versión serial es ese mismo código con \texttt{indice = 0}, así que no hay dos implementaciones del kernel que puedan divergir: la validación del Reto 2 sigue aplicando sin cambios.
+
+\subsection{Las tres estrategias, en el código}
+
+La función \texttt{pi\_mpi\_simular} hace siempre lo mismo en tres pasos, y lo que cambia entre estrategias es el reparto y la reducción:
+
+\begin{enumerate}
+    \item \textbf{Reparto de muestras.} En la estrategia de reparto, cada rango recibe $N/P$ muestras (más una si su rango es menor que $N \bmod P$) y su índice de flujo es su propio \texttt{rank}. En la de replicación, cada rango recibe las $N$ muestras completas y también usa su \texttt{rank} como índice. En la de misma semilla, el reparto es el del reparto pero el índice de flujo es \emph{cero} para todos.
+    \item \textbf{Cómputo local.} Cada rango genera sus muestras con su generador propio. Aquí no hay comunicación en absoluto.
+    \item \textbf{Reducción.} En reparto y misma semilla se suman los aciertos con \texttt{MPI\_Reduce(MPI\_SUM)} y el estimador se calcula en el rango raíz. En replicación se promedian las estimaciones con \texttt{MPI\_Allreduce(MPI\_SUM)}.
+\end{enumerate}
+
+\subsection{Instrumentación: por qué se mide la reducción por separado}
+
+El programa cronometra \textbf{por separado} la fase de cómputo local y la fase de reducción, y reporta además el tiempo que tardó \texttt{MPI\_Init}. La razón es que el análisis de la sección~\ref{sec:paralelizacion-mpi} predice que la comunicación es irrelevante, y una predicción sin medición es una opinión.
+
+Además, el tiempo que se reporta de cada fase es el \textbf{máximo entre los rangos}, no el del rango raíz. En un problema con reparto estático el desbalance es nulo, así que en principio daría igual, pero tomar el máximo es lo que mide el tiempo real que tardó la fase: si un rango se queda esperando a otro, ese tiempo tiene que aparecer en alguna parte, y si se toma el mínimo se escondería.
+
+\subsection{El protocolo de validación: por qué tres pruebas y no una}
+
+El Reto 2 validaba el estimador con un \emph{z-score}: la media de muchas corridas tiene que estar a menos de tres desviaciones teóricas de $\pi$. En MPI esa prueba sigue siendo necesaria, pero \textbf{no es suficiente}, y el motivo es precisamente la estrategia de misma semilla: como se mostró en la sección~\ref{sec:paralelizacion-mpi}, esa estrategia deja la media centrada en $\pi$, de modo que el z-score la acepta.
+
+Por eso el protocolo de MPI tiene tres niveles:
+
+\begin{enumerate}
+    \item \textbf{Convergencia de la media.} $z < 3$ sobre $R$ repeticiones con semillas distintas. Comprueba que el estimador no tiene sesgo.
+    \item \textbf{Dispersión conforme a la teoría.} La desviación observada entre repeticiones debe coincidir con la $\sigma$ que la estrategia declara. Para el reparto es $\sigma(N)$; para la replicación es $\sigma(N)/\sqrt{P}$. Esta es la prueba que detecta el contraejemplo: con la misma semilla la dispersión observada es $\sqrt{P}$ veces mayor que la nominal, porque en realidad hay una sola cadena de muestras y no $P$.
+    \item \textbf{Independencia de los flujos.} Cada rango produce su propia estimación a partir de sus muestras, y la varianza agrupada de esas estimaciones debe ser la teórica. Si dos rangos compartieran flujo, sus estimaciones serían idénticas y esa varianza sería exactamente cero.
+\end{enumerate}
+
+La tercera prueba tiene un detalle de implementación que conviene mencionar: se calcula la varianza \emph{agrupada} sobre todas las repeticiones, no la desviación de una sola. Con una sola repetición y dos rangos, la desviación entre rangos puede valer cero por azar o el doble de la teórica, y el test sería inestable; al agrupar $R \cdot (P-1)$ grados de libertad, la estimacion de la varianza se estabiliza.
+
+Además, el rango de tolerancia de la segunda prueba no es fijo: la desviación muestral de $R$ observaciones tiene un error relativo del orden de $1/\sqrt{2R}$, así que con pocas repeticiones la banda tiene que ser más ancha. Implementar el criterio con una banda fija rechazaría por azar, que es peor que noimplementar el criterio.
+
+\subsection{Lo que el protocolo descarta}
+
+Si alguna de las dos estrategias legítimas \emph{reparto} y \emph{replicar} falla cualquiera de las tres pruebas, el script de medición aborta y no registra ningún tiempo. La estrategia de misma semilla, en cambio, \textbf{se espera que falle}: es el contraejemplo, y su fallo es la evidencia de que el protocolo tiene dientes. Si algún día esa estrategia pasara la validación, habría que revisar el protocolo antes que los datos.

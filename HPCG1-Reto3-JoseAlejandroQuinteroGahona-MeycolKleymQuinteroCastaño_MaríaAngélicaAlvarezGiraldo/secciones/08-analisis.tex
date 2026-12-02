@@ -1,0 +1,101 @@
+\section{Análisis de las causas de los resultados}
+\label{sec:analisis}
+
+\subsection{La predicción que se comprobó: la red no es el cuello de botella}
+
+La sección~\ref{sec:paralelizacion-mpi} dejó una predicción explícita: en este problema la única comunicación es la reducción de un entero de 8 bytes por proceso, así que la red \emph{no puede} ser un factor de desempeño, y cualquier diferencia de speedup observada tiene que explicarse por el costo de arranque, por la saturación de los procesadores o por el estado del clúster.
+
+La tabla~\ref{tab:costo} confirma la predicción. El tiempo de la reducción es una fracción minúscula del tiempo total en todas las configuraciones, y la columna del porcentaje de comunicación de la figura~\ref{fig:mpi-comunicacion} lo muestra en escala logarítmica: crece con $P$, como es lógico (más procesos, más mensajes que recibir), pero se mantiene en el rango de las fracciones de porcentaje.
+
+El contraste con el caso de estudio 3 es el que da la medida de lo que significa este resultado. Allí, con ocho procesos, el \texttt{Gather} de una matriz de 16\,MB se llevaba el 43\,\% del tiempo total y la operación de difusión movía 112\,MB. Aquí, con el mismo clúster y la misma cantidad de procesos, la operación de comunicación mueve 72 bytes en total. La diferencia no está en la red: está en el \emph{tipo de problema}. Un problema cuyo paralelismo exige mover los datos no puede evitar el costo de moverlos; un problema cuyo paralelismo solo exige contar no tiene nada que mover.
+
+Eso tiene una consecuencia práctica que vale la pena subrayar: \textbf{el modelo de paralelización debe elegirse por la estructura del problema, no por el número de máquinas disponibles}. En el caso de estudio 3, con ocho procesos el resultado fue peor que con cuatro. Aquí, con ocho o nueve procesos, el resultado es mejor que con uno. La misma infraestructura, el mismo clúster, resultados opuestos, y la diferencia la explica por completo la estructura del algoritmo.
+
+\subsection{Qué determina el speedup: el costo fijo y el reparto de muestras}
+
+Descartada la red, el speedup queda determinado por dos efectos que se oponen.
+
+El primero \textbf{reduce} la ganancia: hay un costo fijo por corrida, independiente de $P$. Por un lado está el arranque de los procesos y la inicialización de MPI, que no se puede repartir; por otro, el reparto de las muestras entre los procesos, que tampoco es gratis: los procesos de una máquina distinta no arrancan al mismo tiempo. El efecto es visible en los tamaños de muestra pequeños, donde el trabajo total es tan poco que el costo fijo pesa: el speedup con $N = 10^7$ es menor que con $N = 10^9$ para la misma cantidad de procesos.
+
+El segundo \textbf{reduce} la ganancia por el otro lado: el costo por muestra \emph{crece} con la cantidad de procesos, como muestra la columna correspondiente de la tabla~\ref{tab:costo} y el panel derecho de la figura~\ref{fig:mpi-comunicacion}. Dos razones se combinan aquí.
+
+La primera es que los procesos no se reparten entre máquinas de forma uniforme. Como se mostró en la sección~\ref{sec:paralelizacion-mpi}, con la política de asignación por defecto de Open MPI cada máquina se llena antes de pasar a la siguiente: con dos procesos, los dos están en la misma máquina; con cuatro, tres en una y uno en otra; con ocho, tres, tres y dos. En las configuraciones en las que los procesos quedan concentrados en menos máquinas, la red es más rápida, pero el reparto del trabajo entre máquinas deja de ser uniforme.
+
+La segunda, y más importante, es la \textbf{saturación de los procesadores}: el clúster tiene seis vCPU reales y nueve cupos disponibles.
+
+\subsection{El punto donde se rompe el escalamiento}
+
+La consecuencia de lo anterior es una predicción concreta que los datos confirman: el escalamiento debería ser aproximadamente lineal mientras los procesos quepan en las seis vCPU, y debería romperse a partir de $P = 8$, cuando tres procesos compiten por dos procesadores en dos de las máquinas.
+
+El mecanismo es el mismo que en el Reto 2, y merece la pena subrayarlo porque es la diferencia entre \emph{paralelismo} y \emph{sobre-paralelismo}. En el Reto 2, con dieciséis hilos sobre una máquina de doce núcleos lógicos, el tiempo con $T = 16$ empeoraba frente a $T = 8$ (18.02\,s contra 16.67\,s para $N = 4000$). Aquí, con ocho o nueve procesos sobre seis vCPU, ocurre el mismo fenómeno: los procesos que comparten un procesador se turnan, el tiempo de cómputo de cada uno se alarga, y como el trabajo por muestra es pequeño y homogéneo, no hay manera de recuperar el tiempo perdido.
+
+Obsérvese el matiz importante: en este problema la degradación \emph{no} se debe a la comunicación, que es marginal. Es puramente un efecto de competition por los procesadores. Por eso el tiempo de cómputo local medido sube al pasar de seis a ocho procesos, mientras que el tiempo de la reducción sigue siendo irrelevante.
+
+\subsection{La estrategia de replicación: el tiempo no baja, la precisión sí}
+
+El comportamiento de la estrategia de replicación en la figura~\ref{fig:mpi-speedup} ---un speedup de aproximadamente 1 para todo $P$--- no es una falta de paralelismo, es la definición de la estrategia: cada proceso hace las $N$ muestras completas, así que la duración es la del caso serial.
+
+Lo que la estrategia cambia es el error. El promedio de $P$ estimadores independientes tiene desviación $\sigma(N)/\sqrt{P}$, y la tabla de validación lo confirma: la dispersión observada de la estrategia de replicación es la nominal, que para esta estrategia es $\sigma(N)/\sqrt{P}$, no $\sigma(N)$.
+
+La comparación correcta entre las dos estrategias no es, por tanto, \emph{cuál da más speedup}, sino \emph{cuál da más precisión por unidad de tiempo}. La estrategia de reparto da un speedup de $P$ con un error de $\sigma(N)$; la de replicación da un speedup de 1 con un error de $\sigma(N)/\sqrt{P}$. Si el objetivo es llegar a una precisión dada, el tiempo necesario es:
+
+\begin{center}
+\small
+\begin{tabular}{|l|c|c|}
+\hline
+\textbf{Estrategia} & \textbf{Error de $NP$ muestras} & \textbf{Error de $N$ muestras} \\
+\hline
+Reparto & $T_{\text{serial}} / P$ & $T_{\text{serial}}$ \\
+Replicación & $T_{\text{serial}}$ & $T_{\text{serial}}$ \\
+\hline
+\end{tabular}
+\end{center}
+
+La lectura es clara: la estrategia de reparto es la que conviene cuando el tiempo es el recurso escaso, y la de replicación solo compensa cuando lo que sobra es tiempo y lo que hace falta es precisión. Con un clúster de tres máquinas y un problema cuyo costo por muestra es de unos pocos nanosegundos, el reparto es claramente la opción correcta, y por eso es la que se usó en el barrido principal.
+
+\subsection{El contraejemplo: el mismo tiempo, la misma información}
+
+La estrategia de misma semilla merece su propio párrafo, porque es el resultado con más contenido docente del trabajo.
+
+Su tiempo es prácticamente igual al de la estrategia de reparto, como es lógico: el trabajo de muestreo es el mismo. Su error, en cambio, es $\sqrt{P}$ veces mayor que el de una ejecución serial equivalente, como muestra la tabla~\ref{tab:validacion-mpi}: la dispersión observada de la estrategia de control es varias veces la nominal, y coincide con el valor $\sqrt{P}$ que predice la teoría.
+
+La consecuencia práctica es que \textbf{el programa es más rápido y no sirve para nada}. En la estrategia de reparto con la misma semilla, los $P$ procesos generan exactamente la misma secuencia de muestras; cada uno produce el mismo número de aciertos $h$, y el total $Ph$ da un estimador numéricamente idéntico al que habría producido un solo proceso con las mismas $N$ muestras. Se ejecutó el mismo trabajo $P$ veces y se obtuvo el mismo número. En la estrategia de replicación el promedio de $P$ estimaciones idénticas tampoco reduce el error.
+
+Y lo más instructivo es cómo se detecta. El z-score de la media sobre $50$ repeticiones \textbf{pasa}: la media sigue centrada en $\pi$, porque el estimador no tiene sesgo, solo tiene menos información de la que aparenta. Lo que delata el problema es comparar la dispersión observada con la teórica, y sobre todo la varianza agrupada entre las estimaciones de los distintos rangos, que es exactamente cero cuando todos comparten flujo.
+
+Es el mismo tipo de error que el Reto 2 encontró con la versión de OpenMP que dejaba el estado del generador en un arreglo compartido, y tiene la misma moraleja: \textbf{un programa paralelo puede tener el aspecto de estar funcionando y no estar produciendo información}. Lo que lo pone en evidencia no es mirar el resultado, sino mirar la dispersión.
+
+\subsection{Qué distingue este caso del Reto 2}
+
+El Reto 2 encontró un cuello de botella que MPI elimina por construcción. Allí, el estado del generador de números aleatorios estaba en un arreglo compartido, y el compilador no podía demostrar que las escrituras de un hilo no se solapaban con las de otro, así que tenía que volcar el estado a memoria en cada iteración: el paralelismo se perdía casi por completo (speedup de $0.66\times$ con ocho hilos, frente a $2.67\times$ con la copia local).
+
+En MPI ese problema \textbf{no puede existir}: cada rango es un proceso con su propio espacio de direcciones, de modo que el estado del generador es privado por construcción, sin necesidad de ninguna optimización deliberada. La consecuencia medible es que la versión distribuida no tiene el contraejemplo del aliasing, y su escalamiento está limitado por la saturación de procesadores y el costo fijo, no por un efecto de aliasing.
+
+La comparación de escalamiento entre los dos retos es, por tanto, instructiva:
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{|l|p{5.4cm}|p{6.2cm}|}
+\hline
+\textbf{} & \textbf{Reto 2 (OpenMP)} & \textbf{Reto 3 (MPI)} \\
+\hline
+Unidad de paralelismo & hilo, memoria compartida & proceso, memoria distribuida \\
+Límite medido & aliasing del estado del generador & saturación de vCPU y costo fijo \\
+Comunicación & nula (memoria compartida) & una reducción de un entero \\
+Costo por muestra & 2.95\,ns (dartboard) & ver tabla~\ref{tab:costo} \\
+Efecto de añadir procesos & pérdida de paralelismo & pérdida de vCPU \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Resumen de las causas}
+
+\begin{enumerate}
+    \item \textbf{La comunicación es irrelevante} en este problema, porque lo único que hay que combinar es un contador. Está medido, no supuesto.
+    \item \textbf{El speedup no es lineal} por dos razones opuestas al reparto: el costo fijo por corrida (arranque de procesos e inicialización de MPI) y el costo por muestra, que crece al añadir procesos.
+    \item \textbf{El escalamiento se rompe por saturación de los procesadores}, no por la red: el clúster tiene seis vCPU reales y nueve cupos, y a partir de ocho procesos hay más procesos que procesadores.
+    \item \textbf{El reparto de muestras entre máquinas es escalonado}, de modo que la ganancia depende de cuántos procesos caben en una máquina y no solo de cuántos hay.
+    \item \textbf{La estrategia de replicación no mejora el tiempo} y sí mejora la precisión, con un error de $\sigma(N)/\sqrt{P}$; solo conviene cuando el tiempo no es el recurso escaso.
+    \item \textbf{La estrategia de misma semilla es el peor resultado posible}: mismo tiempo, misma información, y un protocolo de validación que la detecta.
+\end{enumerate}

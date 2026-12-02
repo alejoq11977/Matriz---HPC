@@ -1,0 +1,98 @@
+\section{Análisis de las opciones de paralelización con MPI}
+\label{sec:paralelizacion-mpi}
+
+Esta es la sección central del reto. El enunciado pide \emph{analizar} las opciones de paralelización antes de implementarlas, y la razón por la que el análisis es sustantivo (y no unaformalidad) es que en un problema de Monte Carlo hay \textbf{al menos dos formas correctas de repartir el trabajo}, y no son equivalentes: una mejora el tiempo y la otra mejora la precisión. Elegir una sin razonar sería elegir al azar.
+
+\subsection{Por qué el problema es paralelizable de forma trivial}
+
+Cada muestra es independiente de las demás: un dardo no sabe nada del dardo anterior, y el contador de aciertos es la única información que hay que combinar al final. En la jerga, el problema es \emph{embarrassingly parallel}: no hay dependencia, no hay Communicate, no hay reparto irregular del trabajo.
+
+La consecuencia práctica es que \textbf{la única comunicación necesaria es una reducción de un entero}. Cada proceso cuenta sus aciertos localmente y al final se suman. No hay datos que repartir (no hay matriz que enviar), no hay datos que reunir más allá de ese contador, y no hay sincronización intermedias.
+
+De aquí sale la diferencia de fondo con el caso de estudio 3 (multiplicación de matrices con MPI): allí el \texttt{Bcast} de una matriz de 16\,MB movía el 112\,MB con ocho procesos y el \texttt{Gather} se llevaba el 43\,\% del tiempo. Aquí la comunicación es un entero de 8 bytes. \textbf{La hipótesis por defecto es que la red es irrelevante}, y el trabajo de esta sección es comprobarla en lugar de suponerla.
+
+\subsection{Las tres formas de repartir el trabajo}
+
+Sea $N$ el número total de muestras que se quieren producir y $P$ la cantidad de procesos. Hay tres opciones, y las tres se pueden implementar.
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|p{2.2cm}|p{3.4cm}|p{2.4cm}|p{2.7cm}|p{2.0cm}|}
+\hline
+\textbf{Opción} & \textbf{Qué hace cada proceso} & \textbf{Estimador} & \textbf{Error} & \textbf{Tiempo} \\
+\hline
+\textbf{Reparto} & $N/P$ muestras con flujo propio; se suman los aciertos & $4h/N$ con $h$ el total & $\sigma(N) = k/\sqrt{N}$ & $\propto N/P$ \\
+\addlinespace
+\textbf{Replicación} & $N$ muestras cada uno con flujo propio; se promedian las estimaciones & promedio de $P$ estimaciones & $\sigma(N)/\sqrt{P}$ & $\propto N$ \\
+\addlinespace
+\textbf{Misma semilla} & $N/P$ muestras \emph{todas con el mismo flujo} & $4h/N$ con $h$ el total & $\sqrt{P}\,\sigma(N)$ & $\propto N/P$ \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Qué significa cada opción}
+
+\paragraph{Repto (reparto de las muestras).} Es la forma canónica. Las $N$ muestras se reparten entre los procesos, cada uno con su flujo independiente, y al final se suman los aciertos con una reducción. El estimador es el mismo que el serial y \textbf{su error también}: $\sigma(N) = k/\sqrt{N}$, porque en total se siguen siendo $N$ muestras independientes, solo que generadas por varios procesos a la vez. Lo que se gana es tiempo: el speedup ideal es $P$.
+
+Es la opción que se usa por omisión cuando alguien dice "hay que paralelizar esto con MPI", y es la correcta cuando el objetivo es producir una estimación de una precisión dada \emph{lo antes posible}.
+
+\paragraph{Replicación (replicar el trabajo y promediar).} Cada proceso genera las $N$ muestras completas por su cuenta, con su propio flujo, y al final se promedian las $P$ estimaciones. El promedio de $P$ estimadores independientes tiene error $\sigma(N)/\sqrt{P}$, que es exactamente el error de $NP$ muestras.
+
+Lo importante es el precio: \textbf{el tiempo no baja}. Cada proceso hace el trabajo completo, así que la duración es la de la versión serial. Lo que mejora es la precisión por unidad de tiempo: se consigue el error de $NP$ muestras en el tiempo de $N$ muestras.
+
+Es la opción correcta cuando lo que importa es la precisión y hay tiempo de sobra, y es la única forma de aprovechar un clúster cuando el problema es tan rápido que el reparto no compensa.
+
+\paragraph{Misma semilla (el contraejemplo).} Es la opción que aparece por error, y merece estudiarse porque \textbf{no falla de forma visible}. Si todos los procesos se inicializan con la misma semilla, cada uno genera \emph{exactly la misma} secuencia de muestras. El programa termina más rápido, el número que imprime parece perfectamente normal, y el z-score de la media sobre muchas repeticiones \emph{tambén pasa}: la media sigue centrada en $\pi$.
+
+Lo que no funciona es la información. En la estrategia de reparto, si los $P$ procesos ven la misma secuencia, cada uno produce el mismo número de aciertos $h$, y el total es $Ph$; el estimador $4Ph/N$ es \emph{numéricamente idéntico} al que habría producido un solo proceso con las mismas $N$ muestras. El tiempo se redujo en un factor $P$ y el resultado es exactamente el mismo: se ejecutó el mismo trabajo $P$ veces. En la estrategia de replicación el promedio de $P$ estimaciones idénticas no reduce el error.
+
+Este caso es el análogo distribuido del hallazgo del Reto 2 (la versión con el estado del generador compartido, que perdía el paralelismo), y cumple la misma función: es un error que se puede medir, y medirlo es la única forma de saber que la máquina de validación lo detecta.
+
+\subsection{Comunicación: lo que hay y lo que no hay}
+
+En las tres opciones la comunicación es la misma y es mínima:
+
+\begin{itemize}
+    \item \textbf{Reparto y misma semilla}: una \texttt{MPI\_Reduce} con \texttt{MPI\_SUM} de un \texttt{long} (8 bytes) por proceso.
+    \item \textbf{Replicación}: una \texttt{MPI\_Allreduce} con \texttt{MPI\_SUM} de un \texttt{double} por proceso, porque lo que se promedia son estimaciones.
+\end{itemize}
+
+Ninguna de las dos mueve una cantidad de datos que dependa de $N$ ni de $P$. Sobre una red con un ancho de banda de $1$\,GB/s, mover 72 bytes (ocho procesos) lleva nanosegundos. La conclusión del análisis es que \textbf{en este problema la comunicación no es un factor de desempeño}, y por lo tanto cualquier diferencia de speedup observada tendrá que explicarse por otra causa: el costo del arranque de los procesos, el reparto de muestras entre máquinas, la saturación de los procesadores o el estado del clúster.
+
+Esa predicción es comprobable, y por eso el programa mide por separado el tiempo de cómputo local y el tiempo de la reducción. Si la predicción es correcta, la segunda cantidad será un porcentaje minúsculo del total.
+
+\subsection{Reparto de carga y su relación con el número de máquinas}
+
+Las muestras son homogéneas: no hay ninguna muestra más cara que otra, así que \textbf{el reparto estático es óptimo} y no hace falta ninguna heurística de balance dinámico. Si $N$ no es divisible por $P$, los primeros $N \bmod P$ procesos toman una muestra más.
+
+Lo que sí cambia al aumentar $P$ es \textbf{en cuántas máquinas se reparten los procesos}. El clúster de este trabajo tiene tres máquinas de 2 vCPU cada una, y el archivo de máquinas asigna tres cupos por trabajador, de modo que la capacidad máxima es de nueve procesos. Con la política de asignación por defecto de Open MPI, que llena cada máquina antes de pasar a la siguiente, la distribución es:
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+\textbf{P} & \textbf{maquina 1} & \textbf{maquina 2} & \textbf{maquina 3} & \textbf{Máquinas} \\
+\hline
+1 & 1 & 0 & 0 & 1 \\
+2 & 2 & 0 & 0 & 1 \\
+4 & 3 & 1 & 0 & 2 \\
+8 & 3 & 3 & 2 & 3 \\
+9 & 3 & 3 & 3 & 3 \\
+\hline
+\end{tabular}
+\end{center}
+
+De la tabla se derivan dos predicciones concretas:
+
+\begin{enumerate}
+    \item \textbf{Hasta $P = 6$} los procesos caben en las seis vCPU reales del clúster y el escalamiento debería ser aproximadamente lineal, salvo por el costo fijo de arranque.
+    \item \textbf{A partir de $P = 8$} hay más procesos que procesadores: tres procesos compiten por dos vCPU en dos de las máquinas. El paralelismo deja de ser gratis y el speedup debería aplanarse y el tiempo total empeorar respecto del caso $P = 6$.
+\end{enumerate}
+
+\subsection{Opciones descartadas, y por qué}
+
+\paragraph{OpenMP dentro de cada rango de MPI (modelo híbrido).} Se podría lanzar un rango de MPI con varios hilos de OpenMP, para usar los dos procesadores de cada máquina. Se descarta por dos razones. La primera es de recursos: con 8 rangos y 2 hilos cada uno habría 16 hilos sobre 6 vCPU, peor saturación que la del modelo plano. La segunda, y más interesante, es que \textbf{el híbrido reintroduce el problema del Reto 2}: al compartir memoria entre los hilos de un rango, el estado del generador vuelve a poder compartirse, y con él la pérdida de paralelismo que el Reto 2 midió como $3.8\times$. En MPI puro ese problema desaparece por construcción, y esa es una de las razones para preferir el modelo plano.
+
+\paragraph{Un flujo global direccionado por índice de muestra.} La forma más elegante de paralelizar un Monte Carlo es que cada muestra tenga una dirección global y que el flujo se derive de ella, de modo que el conjunto de muestras no dependa de cuántos procesos intervengan. Con un generador que admita salto hacia adelante (\emph{skip-ahead}) se podría hacer. El xoshiro256** no lo tiene, y cambiar de generador para admitirlo introduciría un riesgo estadístico que el Reto 2 ya evaluó con detalle. Se descarta y queda como trabajo futuro.
+
+\paragraph{Reducir el número de muestras para compensar el costo de la red.} En un problema donde la red es irrelevante, esto solo empeoraría la precisión. No aplica.

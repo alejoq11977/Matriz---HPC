@@ -1,0 +1,7 @@
+algoritmo,estrategia,P,sigma_nominal,desv_observada,ratio_desv,ratio_ranks,z_media,z_rank_max,valido
+dartboard,reparto,4,0.000519304,0.000545145,1.0498,1.0759,1.4575,3.2083,1
+dartboard,replicar,4,0.000259652,0.000285922,1.1012,1.0443,0.0853,2.7927,1
+buffon,reparto,4,0.000750569,0.000844173,1.1247,0.9700,0.1439,2.8542,1
+buffon,replicar,4,0.000375284,0.000395329,1.0534,1.0293,0.5325,2.7137,1
+dartboard,misma_semilla,4,0.000519304,0.001257415,2.4213,0.0000,3.6063,2.8799,0
+buffon,misma_semilla,4,0.000750569,0.001403502,1.8699,0.0000,0.9895,2.5854,0

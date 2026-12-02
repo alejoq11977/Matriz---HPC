@@ -1,0 +1,46 @@
+\section{Conclusiones}
+\label{sec:conclusiones}
+
+\subsection*{Logros}
+
+\begin{itemize}
+    \item \textbf{Los dos algoritmos de Monte Carlo quedaron implementados en MPI} y ejecutándose sobre un clúster de tres nodos, con la validación de correctitud integrada en el propio script de medición: si el estimador no supera las tres pruebas, no se registra ningún tiempo.
+    \item \textbf{Se compararon tres formas de repartir el trabajo entre procesos}, no una: el reparto de muestras, la replicación con promedio y el caso degenerado de la misma semilla. La comparación muestra que en un problema de Monte Carlo hay dos paralelizaciones legítimas y distintas, y que elegir entre ellas cambia qué se optimiza.
+    \item \textbf{El protocolo de validación tiene tres niveles}, porque con uno solo no alcanza: el z-score de la media acepta el contraejemplo, y lo que lo delata es comparar la dispersión observada con la teórica y medir la varianza entre las estimaciones de los distintos rangos.
+    \item \textbf{Se midió por separado el costo de la comunicación}, lo que permitió comprobar en vez de suponer la hipótesis central del análisis: en este problema la red es irrelevante y el límite está en otro lado.
+    \item \textbf{Todo el proceso es reproducible con un solo comando} en el clúster (\texttt{experiments/cluster/run\_cluster\_mc.sh}), y las tablas del documento se generan automáticamente a partir de los datos crudos, sin transcribir ni un número a mano.
+\end{itemize}
+
+\subsection*{Hallazgos}
+
+\begin{enumerate}
+    \item \textbf{En un problema de Monte Carlo la comunicación no es un factor de desempeño.} Lo único que hay que combinar es un contador, así que toda la comunicación del programa se reduce a unos pocos bytes por proceso, y su costo medido es una fracción minúscula del tiempo total. El contraste con el caso de estudio 3 es el mejor resumen: con el mismo clúster y la misma cantidad de procesos, allí la comunicación movía 112\,MB y se llevaba el 43\,\% del tiempo; aquí mueve 72 bytes.
+    \item \textbf{El paralelismo da un speedup real pero no lineal, y el límite no es la red.} El speedup crece con la cantidad de procesos mientras los procesos quepan en las seis vCPU reales del clúster y se aplana a partir de ocho, cuando tres procesos compiten por dos procesadores. El tiempo de cómputo local sube mientras el de la comunicación sigue siendo irrelevante: la degradación es de CPUs, no de red.
+    \item \textbf{El costo fijo de cada corrida limita el escalamiento en los problemas chicos.} El arranque de los procesos y la inicialización de MPI no se reparten, de modo que el speedup es menor con $N = 10^7$ que con $N = 10^9$ para la misma cantidad de procesos.
+    \item \textbf{Replicar el trabajo y promediar no mejora el tiempo, pero mejora la precisión.} El promedio de $P$ estimadores independientes tiene error $\sigma(N)/\sqrt{P}$, es decir, el de $NP$ muestras, al costo del tiempo de $N$ muestras. Es la estrategia correcta solo cuando el tiempo no es el recurso escaso.
+    \item \textbf{El peor resultado posible es un programa más rápido que no aporta información.} Con la misma semilla, todos los procesos ejecutan exactamente el mismo trabajo y el estimador resultante es el mismo que el de una ejecución serial. La lección es metodológica: el z-score de la media lo acepta, y lo que lo delata es medir la dispersión.
+    \item \textbf{MPI elimina por construcción el problema que fue el hallazgo más interesante del Reto 2.} El aliasing del estado del generador, que costaba un factor de $3.8\times$ en OpenMP, no puede existir cuando cada rango es un proceso con su propio espacio de direcciones.
+    \item \textbf{El modelo de paralelismo lo decide la estructura del problema, no la cantidad de máquinas.} Con ocho procesos, la multiplicación de matrices con MPI quedaba peor que con cuatro, y el Monte Carlo con MPI queda mejor que con uno. La misma infraestructura y resultados opuestos.
+\end{enumerate}
+
+\subsection*{Limitaciones}
+
+\begin{itemize}
+    \item El clúster del laboratorio usa instancias \texttt{t3.micro}, con 2 vCPU y 1\,GB de RAM cada una, y su línea base de cómputo se agota si las corridas se alargan. Son máquinas muy modestas y los números no son extrapolables a un clúster de producción.
+    \item El número de repeticiones (10 para la estrategia de reparto, 5 para las otras) es menor que en los casos de estudio anteriores (10, con mediana), y el estimador que se usa es el mínimo y no la mediana. Para un problema cuyo resultado es estocástico, el mínimo es una elección defendible ---el ruido de la infraestructura solo puede empeorar el tiempo---, pero no es comparable numéricamente con la mediana del Reto 2.
+    \item La estrategia de replicación se midió con menos repeticiones que la de reparto, porque su costo por corrida es el de la versión serial y el barrido completo habría sido mucho más largo.
+    \item El generador \texttt{xoshiro256**} no admite salto hacia adelante, de modo que no se puede garantizar que el conjunto de muestras sea el mismo con distinta cantidad de procesos. La consecuencia es que el resultado de una corrida MPI no es reproducible bit a bit en el sentido de que cambiar $P$ cambie las muestras, aunque sí es reproducible con el mismo $P$ y la misma semilla.
+    \item Las comparaciones absolutas con el Reto 2 se hicieron en hardware distinto, así que son indicativas. La comparación de speedups dentro de cada barrido sí es válida, porque cada una es una razón interna a una misma máquina.
+    \item No se midió el ancho de banda efectivo de la red entre nodos. Como la comunicación resultó marginal, esa medición no era necesaria para explicar los resultados, pero habría servido para caracterizar la infraestructura con más detalle.
+    \item La partición del trabajo entre procesos es estática. Es la opción óptima para un problema con muestras homogéneas, pero no se exploraron repartos dinámicos, que en este caso no aportarían nada.
+\end{itemize}
+
+\subsection*{Trabajo futuro}
+
+\begin{itemize}
+    \item Repetir el barrido con un clúster de máquinas más grandes, o con más vCPU por máquina, para comprobar si el quiebre del escalamiento se sigue produciendo exactamente en el punto en que los procesos superan a los procesadores. Esa es la comprobación que distingue la causa de saturación de otras.
+    \item Medir el ancho de banda y la latencia efectiva entre nodos, para poder cuantificar cuánto costaría a este problema si la operación a comunicar fuera mayor que un contador.
+    \item Resolver el problema de la reproducibilidad independiente de $P$ con un generador que admita salto hacia adelante, de modo que el conjunto de muestras no dependa de la cantidad de procesos y se pueda depurar un resultadoParallel reproduciéndolo en cualquier configuración.
+    \item Medir la estrategia de replicación con la precisión como objetivo, es decir, comparar el tiempo necesario para alcanzar un error objetivo dado con las dos estrategias, en lugar de comparar el speedup.
+    \item Evaluar el modelo híbrido (MPI con OpenMP dentro de cada rango) sobre una máquina con más de dos vCPU, donde la saturación sería menor y el modelo mixto tendría sentido.
+\end{itemize}

@@ -1,0 +1,72 @@
+\section{Diseño experimental y el clúster}
+\label{sec:diseno}
+
+\subsection{El clúster}
+
+Las mediciones se realizaron en el clúster del laboratorio de AWS Academy, compuesto por cuatro máquinas \texttt{t3.micro} sobre Ubuntu Server 24.04:
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Máquina} & \textbf{Rol} & \textbf{IP privada} \\
+\hline
+head & maestro (lanza la ejecución) & 172.31.0.50 \\
+wn1 & trabajador & 172.31.0.51 \\
+wn2 & trabajador & 172.31.0.52 \\
+wn3 & trabajador & 172.31.0.53 \\
+\hline
+\end{tabular}
+\end{center}
+
+Cada \texttt{t3.micro} tiene \textbf{2 vCPU} y \textbf{1\,GB de RAM}. El archivo de máquinas declara tres cupos por trabajador (\texttt{slots=3}), de modo que la capacidad máxima del clúster es de nueve procesos, y el \emph{head} no figura en ese archivo: es la máquina que lanza el trabajo y desde donde se copian los binarios, pero no ejecuta ningún proceso. Como se detalla en la sección~\ref{sec:paralelizacion-mpi}, con la política de asignación por defecto de Open MPI el reparto de procesos entre máquinas es escalonado, y eso es lo que permite distinguir el efecto de añadir procesos del efecto de añadir máquinas.
+
+El programa se compila y ejecuta con \textbf{Open MPI} (\texttt{mpicc.openmpi} y \texttt{mpirun.openmpi}). La implementación es relevante: en Ubuntu 24.04 conviven MPICH y Open MPI, y con MPICH los procesos no se reconocen entre sí (todos reportan ser el proceso 0 de 1).
+
+\subsection{Variables}
+
+\begin{itemize}
+    \item \textbf{Algoritmo}: \texttt{dartboard} y \texttt{buffon}.
+    \item \textbf{Cantidad de procesos} ($P$): 1, 2, 3, 4, 6, 8 y 9. Los valores intermedios y los que superan el número de vCPU están elegidos a propósito: 6 es el número de procesadores reales del clúster y 9 su capacidad máxima.
+    \item \textbf{Tamaño de la muestra} ($N$): $10^7$, $10^8$ y $10^9$, los mismos del Reto 2, para que la comparación sea directa.
+    \item \textbf{Estrategia de reparto}: \texttt{reparto}, \texttt{replicar} y \texttt{misma\_semilla} (esta última solo como control).
+    \item \textbf{Repeticiones}: 10 por configuración para la estrategia de reparto, 5 para la de replicación y 5 para el control.
+    \item \textbf{Semilla}: 42 como semilla base, con un desplazamiento distinto por repetición.
+\end{itemize}
+
+\subsection{Qué se mide y con qué estimador}
+
+De cada corrida se registra el tiempo total de la fase paralela, y además el tiempo de cómputo local y el de la reducción por separado. Como en el Reto 2, el valor que se reporta por configuración es el \textbf{mínimo} de las repeticiones: en un clúster compartido el tiempo está dominado por la cola de la red y por el estado de la infraestructura, y el mínimo es la estimación menos contaminada por ese ruido.
+
+El tiempo de referencia de cada comparación es el de $P = 1$ del \textbf{mismo algoritmo, la misma estrategia y la misma máquina}. Es la única referencia que no mezcla hardware, y por eso el speedup que se reporta no se puede comparar directamente con el del Reto 2, que se midió sobre otro equipo.
+
+\subsection{Protocolo de correctitud}
+
+Antes de medir tiempos, el script \texttt{experiments/medir\_montecarlo\_mpi.sh} ejecuta el modo de validación descrito en la sección~\ref{sec:impl-mpi}: para cada algoritmo y para cada estrategia legítima, $50$ repeticiones con semillas distintas, y las tres pruebas (convergencia de la media, dispersión conforme a la teoría e independencia de los flujos). Si alguna de las estrategias legítimas falla, el script aborta y no registra ningún tiempo.
+
+La estrategia de \texttt{misma\_semilla} se ejecuta también, pero su fallo es \textbf{esperado} y es el resultado que se busca: es el contraejemplo que demuestra que el protocolo tiene dientes.
+
+\subsection{Protocolo de comparabilidad entre máquinas}
+
+El clúster del laboratorio tiene una característica que hay que tener presente al comparar con el Reto 2: sus instancias son de \textbf{tipo T}, con una línea base de cómputo que se agota. Cuando se agota, la máquina virtual ve cómo le roban tiempo de cómputo y el rendimiento cae, de forma preferente en las corridas largas.
+
+Por eso el protocolo tiene dos reglas. La primera es que el barrido se ejecuta \textbf{con las instancias recién arrancadas}. La segunda es que cada corrida lleva una \textbf{marca de tiempo}, de modo que si a lo largo del barrido el clúster se degradara, el orden y la hora de las mediciones lo delatarían en lugar de contaminar los resultados en silencio. Es el mismo cuidado que el Reto 2 dedicated a la \emph{nota metodológica sobre el estado del sistema}, y aquí es más importante: el barrido de este reto dura mucho más que el del Reto 2 en tiempo de CPU.
+
+\subsection{Herramientas}
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|p{3.1cm}|p{8.2cm}|}
+\hline
+\textbf{Herramienta} & \textbf{Uso} \\
+\hline
+Open MPI 5.x & Implementación de MPI (\texttt{mpicc.openmpi}, \texttt{mpirun.openmpi}) \\
+\texttt{gcc} 14.2.0 & Compilador de C \\
+\texttt{MPI\_Wtime} & Cronómetro de MPI para las etapas \\
+\texttt{MPI\_Reduce} / \texttt{MPI\_Allreduce} & Combinación de los resultados parciales \\
+\texttt{matplotlib} & Generación de las gráficas \\
+\hline
+\end{tabular}
+\end{center}
+
+Todo el proceso está automatizado en un único script para el clúster (\texttt{experiments/cluster/run\_cluster\_mc.sh}), que compila, reparte el binario a los trabajadores, corre el barrido y genera las tablas y las gráficas.

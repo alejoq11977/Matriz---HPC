@@ -1,0 +1,21 @@
+\section{Referencias}
+
+\begin{itemize}
+    \item \textbf{Buffon, G.-L. (1777)} --- \textit{Essai sur la théorie de la probabilité}. Formulación original del problema de la aguja. Referencia secundaria en \texttt{Buffon's needle problem}, Wikipedia.
+
+    \item \textbf{Jörg Arndt y Christoph Haenel} --- \textit{Pi -- Unleashed: Exploring the infinite}, Springer. Capitulado 1, pág. 39: método del dartboard para la estimación de $\pi$, con implementación de referencia en C. Disponible en \texttt{books.google.com}.
+
+    \item \textbf{Blackman, D. y Vigna, S.} --- \textit{Scrambled Linear Pseudorandom Number Generators}, ACM Transactions on Mathematical Software, 47(4), 2021. Referencia del generador \texttt{xoshiro256**} y del mezclador \texttt{SplitMix64} empleados.
+
+    \item \textbf{Message Passing Interface (MPI) Standard, Version 4.1 (junio 2023)} --- definición de las comunicaciones colectivas \texttt{MPI\_Bcast}, \texttt{MPI\_Reduce}, \texttt{MPI\_Allreduce} y \texttt{MPI\_Gather}, de las operaciones de distribución de datos y de la semántica de las comunicaciones colectivas en cuanto al orden de los mensajes. Disponible en \texttt{mpi-forum.org}.
+
+    \item \textbf{Open MPI Documentation} --- documentación de las herramientas \texttt{ompi\_compile} (\texttt{mpicc}) y \texttt{ompi\_run} (\texttt{mpirun}), del archivo de máquinas (\emph{hostfile}), del formato \texttt{slots} y de la política de asignación de procesos (\texttt{--map-by}). Disponible en \texttt{docs.open-mpi.org}.
+
+    \item \textbf{Open MPI: MPI Collective Communication Operations} --- implementación de las colectivas, en particular del árbol binomial que usa \texttt{MPI\_Bcast} y del algoritmo de reducción que usa \texttt{MPI\_Reduce}. Referencia de \texttt{github.com/open-mpi/ompi/tree/master/ompi/mpi/coll}.
+
+    \item \textbf{Brendan Gregg --- \textit{Systems Performance}} y su blog \texttt{brendangregg.com} --- referencias sobre las herramientas de línea de comandos para rendimiento en Linux y sobre el uso del mínimo de las repeticiones como estimador robusto frente al ruido del sistema.
+
+    \item \textbf{Intel\textsuperscript{\textregistered} 64 and IA-32 Architectures Software Developer's Manual, Volume 2} --- modelo de caché jerárquica, líneas de caché y concepto de \emph{false sharing}, usados en el análisis del Reto 2 y citados aquí por continuidad.
+
+    \item \textbf{Material del curso de Computación de Alto Rendimiento} --- presentaciones y grabaciones de clase (OpenMP, MPI, benchmark, profiling) utilizadas como referencia conceptual durante el desarrollo de los tres retos.
+\end{itemize}

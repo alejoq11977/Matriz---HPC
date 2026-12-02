@@ -1,0 +1,87 @@
+\section{Los dos algoritmos y su modelo matemático}
+\label{sec:algoritmos}
+
+Esta sección reproduce, de forma condensada, el análisis de los dos algoritmos que ya se resolvió en el Reto 2. Se conserva porque es la base de la validación y de la comparación de estrategias: \emph{el paralelismo no cambia el estimador, cambia cómo se reparten las muestras que lo alimentan}, y para razonar sobre eso hay que tener el modelo del error a la vista.
+
+\subsection{Método del dartboard}
+
+Se lanza $N$ dardos al azar sobre el cuadrado unidad $[0,1] \times [0,1]$ y se cuentan los que caen dentro del cuarto de circunferencia inscrito, es decir, los que satisfacen
+
+\[
+x^2 + y^2 \leq 1
+\]
+
+con $(x, y)$ las coordenadas uniformes del dardo. La probabilidad de acertar es el cociente entre el área del cuarto de circunferencia y el área del cuadrado:
+
+\[
+p = \frac{\pi/4}{1} = \frac{\pi}{4}
+\]
+
+Si $h$ es el número de aciertos, el estimador de $\pi$ es
+
+\[
+\hat\pi = 4 \cdot \frac{h}{N}
+\]
+
+\subsection{La aguja de Buffon}
+
+Sobre un suelo con franjas paralelas de ancho $t$ se tira una aguja de longitud $l \leq t$ y se cuenta cuántas cruzan alguna línea. La probabilidad de cruzar es
+
+\[
+P = \frac{2l}{\pi t}
+\]
+
+De donde, con $h$ cruces entre $N$ lanzamientos:
+
+\[
+\hat\pi = \frac{2lN}{th}
+\]
+
+En toda la implementación se usa el caso $l = t = 1$, con lo que $\hat\pi = 2N/h$. La geometría de una tirada es la siguiente: se generan la distancia $x$ del centro de la aguja a la línea más cercana, uniforme en $[0, t/2]$, y el ángulo agudo $\theta$ entre la aguja y las líneas, uniforme en $[0, \pi/2]$. La aguja cruza una línea si
+
+\[
+x \leq \frac{l}{2} \sin\theta
+\]
+
+\subsection{Distribución del error}
+
+Ambos estimadores son no sesgados y su error es asintóticamente normal, con desviación típica proporcional a $1/\sqrt{N}$.
+
+Para el \textbf{dartboard}, $\hat\pi = 4h/N$ con $h \sim \text{Binomial}(N, \pi/4)$, de donde
+
+\[
+\text{Var}(\hat\pi) = \frac{16\,p(1-p)}{N} = \frac{\pi(4-\pi)}{N}
+\qquad\Longrightarrow\qquad
+\sigma_{\text{dart}} = \frac{1.6420}{\sqrt{N}}
+\]
+
+Para \textbf{Buffon} con $l = t = 1$, se tiene $P = 2/\pi$ y $\hat\pi = 2N/h$. Aplicando el método delta sobre $\hat\pi = 2/P$:
+
+\[
+\text{Var}(\hat\pi) \approx \frac{4(1-P)}{P^3 N} = \frac{\pi^2(\pi-2)}{2N}
+\qquad\Longrightarrow\qquad
+\sigma_{\text{buff}} = \frac{2.3735}{\sqrt{N}}
+\]
+
+\subsection{Dos consecuencias que el paralelismo no cambia}
+
+La primera es que \textbf{el dartboard necesita menos muestras para la misma precisión}: la razón entre desviaciones es
+
+\[
+\frac{\sigma_{\text{buff}}}{\sigma_{\text{dart}}} = 1.446
+\]
+
+es decir, Buffon necesita unas $1.446^2 \approx 2.09$ veces más muestras que el dartboard para alcanzar la misma desviación típica. Esta ventaja depende solo del modelo, no de la implementación ni del paralelismo.
+
+La segunda es que \textbf{el dartboard no usa trigonometría}: su condición es un producto y una suma, mientras que la de Buffon exige evaluar $\sin\theta$ en cada muestra. El Reto 2 lo midió con el perfilador de CPU: el dartboard cuesta 65 instrucciones por muestra y Buffon 136, y el costo por muestra medido fue de $2.95$\,ns contra $16.30$\,ns, es decir, Buffon es $5.5$ veces más caro.
+
+\subsection{Lo que sí cambia al paralelizar: de dónde sale el error}
+
+Esta es la observación que el Reto 2 no necesitaba y que aquí es central. La fórmula $\sigma = k/\sqrt{N}$ dice cuál es el error esperado \emph{si las $N$ muestras son independientes entre sí}. Al repartir el trabajo entre $P$ procesos hay dos posibilidades, y dan errores distintos:
+
+\begin{itemize}
+    \item Si las $N$ muestras se reparten entre los procesos y al final se suman los aciertos, el estimador sigue teniendo error $\sigma(N) = k/\sqrt{N}$: en total se siguen siendo $N$ muestras independientes, solo que generadas por varios procesos.
+    \item Si cada proceso genera $N$ muestras completas por su cuenta y se promedian las $P$ estimaciones, el error del promedio es $\sigma(N)/\sqrt{P} = k/\sqrt{NP}$: el error de $NP$ muestras, al precio de $N$ muestras de tiempo.
+\end{itemize}
+
+La segunda parece gratis, y no lo es: solo es gratis \emph{en tiempo}, porque el paralelismo también tiene un costo, y las dos estrategias exigen recursos distintos. La sección~\ref{sec:paralelizacion-mpi} las compara con detalle.

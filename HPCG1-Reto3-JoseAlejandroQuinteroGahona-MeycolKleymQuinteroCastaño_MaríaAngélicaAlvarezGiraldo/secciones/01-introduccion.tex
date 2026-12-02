@@ -1,0 +1,25 @@
+\section{Introducción y objetivos}
+
+\subsection*{Qué se hizo}
+
+Este documento presenta el Reto 3 de la materia de Computación de Alto Rendimiento (HPC). La consigna pide cuatro cosas: analizar los algoritmos de Monte Carlo de la \textbf{aguja de Buffon} y del \textbf{dartboard} para calcular $\pi$, implementar las versiones \textbf{seriales} de ambos, analizar las opciones de \textbf{paralelización con MPI} ejecutándose sobre un \textbf{clúster computacional de al menos tres nodos}, y finalmente determinar y analizar las \textbf{causas de los resultados de desempeño}.
+
+Los dos algoritmos comparten la misma idea: generar muestras aleatorias y contar cuántas cumplen una condición que depende de $\pi$. La diferencia está en la geometría y, sobre todo, en el modelo matemático. El dartboard lanza dardos a un cuadrado y cuenta los que caen dentro de un cuarto de circunferencia; la aguja de Buffon tira agujas sobre franjas paralelas y cuenta las que cruzan una línea.
+
+Los dos primeros puntos de la consigna ---el análisis de los algoritmos y la implementación serial--- ya están resueltos: son exactamente el objeto del \textbf{Reto 2}, donde los mismos dos algoritmos se implementaron en su versión serial y se paralelizaron con OpenMP sobre un solo equipo, con perfilado de CPU y de memoria. La sección~\ref{sec:algoritmos} y la sección~\ref{sec:serial} reproducen aquí, de forma condensada, ese material, y el resto del documento es nuevo.
+
+Lo nuevo es el cambio de modelo de paralelismo. En el Reto 2 el paralelismo era de \emph{memoria compartida}: los hilos vivían en la misma máquina y competían por la misma caché y el mismo bus de memoria. Aquí el paralelismo es de \emph{memoria distribuida}: cada proceso corre en una máquina distinta del clúster, y lo único que se comparte es la red. Y esa diferencia no es un detalle: cambia por completo dónde está el cuello de botella. En el Reto 2 el cuello de botella era el generador de números aleatorios y el áliasing de su estado; en un clúster aparece además el costo de la comunicación y el desbalance de carga entre nodos.
+
+\subsection*{Objetivos}
+
+\begin{itemize}
+    \item Analizar las opciones de paralelización con MPI de ambos algoritmos, con atención especial a \emph{cómo} se reparte el trabajo de muestreo entre los procesos, y no solo a \emph{cuántos} procesos se usan.
+    \item Implementar las versiones MPI de ambos algoritmos y su protocolo de validación, entendiendo que al ser métodos estocásticos la validación no puede ser por igualdad exacta de resultados.
+    \item Medir el desempeño sobre un clúster de tres nodos, comparando las distintas estrategias de reparto del trabajo.
+    \item Explicar las causas de los resultados de desempeño medidos, y no solo describirlos.
+    \item Documentar el caso degenerado en que el paralelismo se usa mal: el programa termina más rápido pero no produce una estimación mejor.
+\end{itemize}
+
+\subsection*{Organización}
+
+La sección~\ref{sec:algoritmos} presenta los modelos matemáticos de los dos algoritmos y la sección~\ref{sec:serial} la implementación serial; ambas reproducen lo ya resuelto en el Reto 2. La sección~\ref{sec:paralelizacion-mpi} analiza las opciones de paralelización con MPI, que es el aporte central de este reto. La sección~\ref{sec:impl-mpi} describe la implementación MPI y su protocolo de validación. La sección~\ref{sec:diseno} expone el diseño experimental y el clúster usado. La sección~\ref{sec:resultados} muestra los resultados, la sección~\ref{sec:analisis} los analiza y la sección~\ref{sec:conclusiones} cierra con los hallazgos, las limitaciones y el trabajo futuro.

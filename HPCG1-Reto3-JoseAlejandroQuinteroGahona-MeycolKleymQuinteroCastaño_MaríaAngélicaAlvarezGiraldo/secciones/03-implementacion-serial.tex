@@ -1,0 +1,60 @@
+\section{Implementación serial}
+\label{sec:serial}
+
+Esta sección reproduce de forma condensada la implementación serial del Reto 2. No hay nada nuevo en ella, salvo un detalle que en el Reto 2 era un detalle y aquí es la base de toda la paralelización: \emph{el generador de números aleatorios puede recibir un índice que selecciona el flujo}.
+
+\subsection{Estructura del código}
+
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Archivo} & \textbf{Rol} \\
+\hline
+\texttt{src/montecarlo.c} & Programa principal: argumentos, cronómetro, modo de validación \\
+\texttt{modules/pi\_common.c} & Despacho por algoritmo y variante, estimador y $\sigma$ teórica \\
+\texttt{modules/pi\_dartboard.c} & Kernel del dartboard \\
+\texttt{modules/pi\_buffon.c} & Kernel de la aguja de Buffon \\
+\texttt{modules/rng.c} & Generador xoshiro256** y mezclador SplitMix64 \\
+\hline
+\end{tabular}
+\end{center}
+
+El programa se invoca como \texttt{montecarlo <algoritmo> <N> <T> <variante> [semilla]} y devuelve sus resultados en formato \texttt{clave=valor}, de modo que el script de medición los puede parsear línea por línea.
+
+\subsection{El generador de números aleatorios}
+
+Es la pieza crítica del problema, y por dos razones.
+
+La primera es que \textbf{es el verdadero cuello de botella}. El Reto 2 lo midió con el perfilador de CPU: la función \texttt{rng\_double} consume el 50.2\,\% del tiempo en el dartboard y el 43.6\,\% en Buffon. Es decir, más de la mitad del tiempo de ejecución se va en producir números aleatorios, no en la aritmética que estima $\pi$.
+
+La segunda es que \textbf{su estado no se puede compartir}. La posición dentro de la secuencia es estado, y si dos procesos comparten estado, ambos leen los mismos números. El Reto 2 encontró que con OpenMP ese problema era real y medible: la versión que dejaba el estado del generador en un arreglo compartido, en lugar de en una copia local del hilo, perdía el paralelismo casi por completo (speedup de $0.66\times$ con 8 hilos, frente a $2.67\times$ de la versión con copia local).
+
+El generador es un \textbf{xoshiro256**} (Blackman y Vigna), de 256 bits y periodo $2^{256}$, del que se toman los 53 bits más significativos para producir el \texttt{double} en $[0,1)$.
+
+\subsection{El índice del flujo: la llave del paralelismo distribuido}
+
+La función de inicialización tiene esta firma:
+
+\begin{center}
+\texttt{void rng\_inicializar(rng\_t *r, uint64\_t semilla\_base, uint64\_t indice)}
+\end{center}
+
+El estado se deriva de la semilla base \emph{y} de un índice, mezclados con SplitMix64. El índice no es un detalle: \textbf{es el selector del flujo}. Dos índices distintos producen cadenas estadísticamente independientes, y por eso es seguro que el hilo 0, el hilo 1 o el rango 0 de MPI generen muestras sin correlacionarse.
+
+El Reto 2 ya lo usaba así, con el índice igual al número de hilo. La observación de este reto es que \textbf{el mismo mecanismo sirve para los rangos de MPI}: basta dar a cada rango su propio índice y se obtiene exactamente la garantía de independencia que exige el estimador. La sección~\ref{sec:impl-mpi} muestra cómo se usa, y también qué pasa cuando no se usa.
+
+\subsection{Determinismo y por qué las versiones paralelas no son idénticas}
+
+La versión serial es \emph{determinista}: con la misma semilla produce exactamente el mismo número de aciertos. Las versiones paralelas \emph{no} son idénticas a la serial, y no deberían serlo: en la estrategia de reparto cada proceso genera un bloque distinto de muestras, así que el conjunto de muestras distinto del que genera la versión serial.
+
+Lo que sí se exige, y es una exigencia más débil pero suficiente, es la \textbf{equivalencia estadística}: que la distribución de $\hat\pi$ sea la que predice el modelo. Eso es lo que se valida, y es lo que hace que un resultado estocástico sea comparable con otro.
+
+\subsection{El modo de validación}
+
+El programa tiene un modo \texttt{validar} que repite la corrida con semillas distintas y reporta la media de $\hat\pi$, su desviación, la $\sigma$ teórica y el \emph{z-score}:
+
+\[
+z = \frac{|\overline{\hat\pi} - \pi|}{\sigma_{\text{teórica}}}
+\]
+
+El veredicto es que el estimador es efectivo si $z < 3$, el criterio de tres sigmas. Este modo es la base del protocolo de validación del Reto 3, pero la sección~\ref{sec:impl-mpi} muestra por qué en MPI no basta y hace falta añadir dos pruebas más.
