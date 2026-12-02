@@ -128,7 +128,7 @@ La tabla~\ref{tab:etapas-mpi} muestra dos hechos que ninguna predicción previa 
 
 \begin{itemize}
     \item \textbf{El \texttt{Bcast} es la etapa más barata}, incluso con $P = 8$: con $N = 2000$ consume 0.020\,s, el 0.8\,\% del tiempo total. La predicción de que sería la etapa dominante se refutó.
-    \item \textbf{El \texttt{Gather} es la etapa que se desborda}: con $N = 2000$ pasa de 0.0385\,s en $P = 4$ a 1.0676\,s en $P = 8$, un factor de $27.7$, y llega a ser el 43.5\,\% del tiempo total. El \texttt{Gather} se degrada $4.4\times$ más que el \texttt{Bcast} entre $P = 1$ y $P = 8$, aun moviendo siete veces menos datos.
+    \item \textbf{El \texttt{Gather} es la etapa que se desborda}: con $N = 2000$ pasa de 0.0385\,s en $P = 4$ a 1.0676\,s en $P = 8$, un factor de $27.7$, y llega a ser el 43.5\,\% del tiempo total. Entre $P = 1$ y $P = 8$, con $N = 2000$, el \texttt{Gather} se degrada $865\times$ (de 0.0012\,s a 1.0676\,s) mientras que el \texttt{Bcast} solo se degrada $7.1\times$ (de 0.0029\,s a 0.0204\,s): el \texttt{Gather} se degrada $121\times$ más, aun moviendo siete veces menos datos.
 \end{itemize}
 
 Además, el tiempo de cómputo local \textbf{también} empeora al pasar a $P = 8$: 2.3059\,s frente a 1.8957\,s con $N = 2000$, un 22\,\% más, cuando lo esperable es lo contrario. Y el porcentaje de tiempo dedicado a comunicar pasa del 8.5\,\% en $P = 4$ al 49.7\,\% en $P = 8$.

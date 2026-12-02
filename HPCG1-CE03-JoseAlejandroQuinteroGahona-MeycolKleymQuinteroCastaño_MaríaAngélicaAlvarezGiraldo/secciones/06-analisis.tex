@@ -31,7 +31,7 @@ Esa es la desaceleración que anticipaba la consigna, y aparece en la forma más
 
 \subsection{La etapa que decide: el \texttt{Gather}, no el \texttt{Bcast}}
 
-El \texttt{Bcast} de $B$, que mueve 112\,MB en el caso de $P = 8$, se completa en 0.0204\,s: 785\,MB/s por enlace, o 5.5\,GB/s agregados. El \texttt{Gather}, que mueve 16\,MB, se completa en 1.0676\,s: 15\,MB/s en la raíz. \textbf{La etapa que mueve siete veces menos datos es treinta y siete veces más lenta}. Las dos operaciones se comportan de forma radicalmente distinta:
+El \texttt{Bcast} de $B$, que mueve 112\,MB en el caso de $P = 8$, se completa en 0.0204\,s: 785\,MB/s por enlace, o 5.5\,GB/s agregados. El \texttt{Gather}, que mueve 16\,MB, se completa en 1.0676\,s: 15\,MB/s en la raíz. \textbf{La etapa que mueve siete veces menos datos es cincuenta y dos veces más lenta}. Las dos operaciones se comportan de forma radicalmente distinta:
 
 \begin{itemize}
     \item El \texttt{Bcast} es una operación \emph{de difusión}: la implementa Open MPI como un árbol binomial, de modo que la matriz viaja \emph{en paralelo} por varios enlaces a la vez. El tiempo que ve un proceso es el de un solo enlace, no la suma de todos.
