@@ -26,6 +26,13 @@ typedef enum {
 long pi_aciertos(pi_algoritmo algoritmo, pi_variante variante,
                  long N, uint64_t semilla, int T);
 
+// Corre N muestras usando el flujo (semilla, indice) y devuelve los aciertos.
+// Es la primitiva comun a la version serial (indice = 0) y a la version MPI
+// (indice = rank): el indice selecciona el flujo, de modo que dar un indice
+// distinto a cada rank produce cadenas independientes.
+long pi_dartboard_stream(long N, uint64_t semilla, uint64_t indice);
+long pi_buffon_stream(long N, uint64_t semilla, uint64_t indice);
+
 // Estimador de pi a partir del numero de aciertos.
 double pi_estimar(pi_algoritmo algoritmo, long N, long aciertos);
 

@@ -30,3 +30,6 @@ Thumbs.db
 # Paquete de resultados del cluster tal como llega (contiene dos ejecuciones
 # mezcladas; no debe sobrescribir los resultados versionados)
 mpi_resultados.tar.gz
+
+# Hostfile que genera el script de cluster
+hosts

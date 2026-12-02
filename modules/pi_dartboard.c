@@ -35,15 +35,19 @@ static inline int dartboard_acierta(rng_t *rng) {
     return x * x + y * y <= 1.0;
 }
 
-long pi_dartboard_serial(long N, uint64_t semilla) {
+long pi_dartboard_stream(long N, uint64_t semilla, uint64_t indice) {
     rng_t rng;
-    rng_inicializar(&rng, semilla, 0);
+    rng_inicializar(&rng, semilla, indice);
 
     long aciertos = 0;
     for (long i = 0; i < N; i++) {
         aciertos += dartboard_acierta(&rng);
     }
     return aciertos;
+}
+
+long pi_dartboard_serial(long N, uint64_t semilla) {
+    return pi_dartboard_stream(N, semilla, 0);
 }
 
 #ifdef _OPENMP
