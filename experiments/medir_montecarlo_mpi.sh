@@ -200,8 +200,18 @@ echo "      $(wc -l < "$RAW") lineas en $RAW"
 echo ""
 
 # --- [5/5] Consolidados ---
-echo "[5/5] Generando tablas y graficas..."
-python3 experiments/plot_montecarlo_mpi.py
+# La generacion de graficas es opcional: si el head no tiene matplotlib, los
+# CSV ya estan escritos y las graficas se pueden regenerar en el equipo local
+# con experiments/plot_montecarlo_mpi.py. Lo que hace falta para el
+# documento son los CSV.
+if python3 -c "import matplotlib" 2>/dev/null; then
+    echo "[5/5] Generando tablas y graficas..."
+    python3 experiments/plot_montecarlo_mpi.py
+else
+    echo "[5/5] matplotlib no esta instalado en esta maquina: se omiten las graficas."
+    echo "      Los CSV ya estan escritos; las graficas se generan en el equipo local con:"
+    echo "        python3 experiments/plot_montecarlo_mpi.py"
+fi
 
 echo ""
 echo "=============================================="
