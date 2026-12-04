@@ -106,6 +106,9 @@ Tarda entre 30 y 60 minutos, dependiendo de la carga del laboratorio.
 [2/6] Compilando el programa MPI...
 [3/6] Generando el archivo de maquinas...
 [4/6] Copiando el binario a los trabajadores...
+      OK (ruta /home/cluster/Matriz---HPC/bin/montecarlo_mpi en todas las maquinas)
+[4b/6] Comprobacion previa (2 procesos)...
+      OK
 [5/6] Corriendo el barrido de desempeno...
       Validando estimadores (N=10000000, 50 repeticiones)...
       dartboard/reparto: ... -> VALIDO
@@ -119,6 +122,27 @@ Tarda entre 30 y 60 minutos, dependiendo de la carga del laboratorio.
 Si en el paso 5 aparece `FALLO: la estrategia ... no supera la validacion`,
 **no continúes**: significa que el estimador no está dando el resultado
 esperado y los tiempos no sirven. Pega el mensaje en el chat.
+
+### Si la comprobación previa falla
+
+El paso [4b/6] comprueba, en dos segundos, que el binario se pueda ejecutar
+en más de una máquina. Es la comprobación que más problemas evita, porque el
+siguiente paso es un barrido de media hora.
+
+El error más probable es este:
+
+```
+prterun was unable to launch the specified application as it lacked
+permissions to execute an executable:
+   Executable: /home/cluster/Matriz---HPC/bin/montecarlo_mpi
+```
+
+ocurre cuando el ejecutable no existe **con la misma ruta absoluta** en los
+trabajadores: `mpirun` lanza cada proceso en su nodo buscándolo en esa
+misma ruta. El script deja el binario en esa ruta en todas las máquinas
+(creando el directorio si hace falta) y, si no puede, lo deja en el home del
+usuario, que es el mismo en todas ellas. Si aun así falla, hay que clonar
+el repositorio de nuevo para tener la versión corregida.
 
 Las líneas `misma_semilla (control)` **deben** salir con `valido=0`. Esa
 estrategia es un contraejemplo deliberado: todos los procesos usan el mismo

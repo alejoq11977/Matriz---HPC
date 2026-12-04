@@ -54,6 +54,32 @@ que se miden, pero es mejor que llegue al final.
 
 
 --------------------------------------------------------------------
+2b. UNA COMPROBACION PREVIA (nueva, importante)
+--------------------------------------------------------------------
+
+El script, antes de lanzar el barrido, comprueba que el binario se pueda
+ejecutar en mas de una maquina. Tarda dos segundos y ahorta un fallo de
+media hora.
+
+Si esa comprobacion falla, el script imprime el error de mpirun y para.
+Lo mas probable es este mensaje:
+
+    prterun was unable to launch the specified application
+
+que significa que el ejecutable no existe con la misma ruta en los
+trabajadores. Es un problema conocido, ya corregido en la version actual
+del repositorio, asi que la solucion es_simple: volver a clonar el
+repositorio para tener la version corregida
+
+    cd ~
+    rm -rf Matriz---HPC
+    git clone -b reto3-montecarlo-mpi https://github.com/alejoq11977/Matriz---HPC.git
+
+y volver a intentarlo. Si el error es otro, hay que mandarlo tal cual
+(copiar el texto del error).
+
+
+--------------------------------------------------------------------
 3. COMO SE VERIFICA QUE SALIO BIEN
 --------------------------------------------------------------------
 
@@ -78,7 +104,13 @@ estimacion no mejora. Que falle la validacion es lo esperado y es la
 evidencia de que el protocolo funciona.
 
 Si alguna de las cuatro lineas legitimas dice FALLO, hay que parar y
-avisar: no se baja nada, porque los tiempos no sirven.
+avisar: no se baja nada, porque los tiempos no sirven. Si dice FALLO, es
+decir que el estimador no esta dando el resultado esperado, y hay que
+mandar la salida tal cual.
+
+Si al final aparece un aviso de que matplotlib no esta instalado, se puede
+ignorar: los CSV ya estan escritos y las graficas las genera el equipo
+principal.
 
 Si el script se queja de que matplotlib no esta instalado, se puede
 ignorar: los CSV ya estan escritos y las graficas se generan despues en

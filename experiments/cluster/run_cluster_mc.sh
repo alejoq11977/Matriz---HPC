@@ -111,15 +111,54 @@ cat "$HOSTFILE"
 echo ""
 
 # --- [4/6] Copiar el binario a los trabajadores ---
+# El binario tiene que existir CON LA MISMA RUTA ABSOLUTA en todas las
+# maquinas: cuando mpirun lanza un proceso en un nodo remoto busca el
+# ejecutable en esa misma ruta, y si no lo encuentra aborta con
+# "prterun was unable to launch the specified application".
+# Por eso no basta con copiarlo al home del trabajador: hay que crear
+# tambien el directorio en el trabajador y copiarlo ahi.
 echo "[4/6] Copiando el binario a los trabajadores..."
+COPIA_OK=1
 for m in $MAQUINAS; do
     echo "      -> $m"
-    scp -q "$BIN" "$m:~/" || {
-        echo "      ERROR: no se pudo copiar a $m."
-        echo "      Revisa que las claves SSH esten copiadas (paso 6 de la guia)."
-        exit 1
-    }
+    ssh -q "$m" "mkdir -p '$(dirname "$BIN")'" 2>/dev/null || COPIA_OK=0
+    scp -q "$BIN" "$m:$BIN" 2>/dev/null || COPIA_OK=0
 done
+
+if [ "$COPIA_OK" != "1" ]; then
+    # Respaldo: usar el home del usuario, que es el mismo en todas las
+    # maquinas del cluster, y lanzar el binario desde ahi.
+    echo "      No se pudo dejar el binario en la misma ruta en todas las maquinas."
+    echo "      Se usara el home del usuario: $HOME/montecarlo_mpi"
+    BIN="$HOME/montecarlo_mpi"
+    cp -f "$RAIZ/bin/montecarlo_mpi" "$BIN"
+    for m in $MAQUINAS; do
+        scp -q "$BIN" "$m:$BIN" || {
+            echo "      ERROR: no se pudo copiar a $m."
+            echo "      Revisa que las claves SSH esten copiadas (paso 6 de la guia)."
+            exit 1
+        }
+    done
+fi
+export BIN_OVERRIDE="$BIN"
+echo "      OK (ruta $BIN en todas las maquinas)"
+echo ""
+
+# --- [4b/6] Comprobacion previa ---
+# Antes de lanzar un barrido de media hora, se comprueba que el binario se
+# pueda ejecutar en mas de una maquina. Esto detecta en segundos el problema
+# mas probable: que el ejecutable no exista en los trabajadores.
+echo "[4b/6] Comprobacion previa (2 procesos)..."
+if ! $MPIRUN $MPIRUN_OPTS -np 2 "$BIN" dartboard 1000 reparto > /tmp/mc_preflight.txt 2>&1; then
+    echo ""
+    echo "ERROR: el binario no se pudo ejecutar en todas las maquinas."
+    echo "       Salida de mpirun:"
+    sed 's/^/       /' /tmp/mc_preflight.txt
+    echo ""
+    echo "       Lo mas probable es que el ejecutable no exista con la misma"
+    echo "       ruta en los trabajadores. Revisa que el paso 4 los copio."
+    exit 1
+fi
 echo "      OK"
 echo ""
 

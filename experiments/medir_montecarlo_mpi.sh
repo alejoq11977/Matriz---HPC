@@ -47,7 +47,10 @@ N_VAL=${N_VAL:-10000000}
 REPS_VAL=${REPS_VAL:-50}
 
 SALIDA="$RAIZ/experiments/resultados"
-BIN="$RAIZ/bin/montecarlo_mpi"
+# El script de cluster puede dejar el binario en otra ruta (por ejemplo, en
+# el home) si no se pudo crear el directorio del repositorio en los
+# trabajadores; en ese caso el path viene en BIN_OVERRIDE.
+BIN=${BIN_OVERRIDE:-"$RAIZ/bin/montecarlo_mpi"}
 RAW="$SALIDA/mc_mpi_raw.csv"
 VALID="$SALIDA/mc_mpi_validacion.csv"
 HOSTFILE=${HOSTFILE:-}
@@ -112,7 +115,17 @@ echo "P,N,algoritmo,estrategia,pi_media,desv,sigma_nominal,ratio_desv,ratio_rank
 validacion_ok=1
 for alg in $ALGORITMOS; do
     for est in reparto replicar; do
-        salida=$($MPIRUN $MPIRUN_OPTS -np 4 "$BIN" validar "$alg" "$N_VAL" "$est" "$REPS_VAL" "$SEMILLA" 2>/dev/null)
+        if ! salida=$($MPIRUN $MPIRUN_OPTS -np 4 "$BIN" validar "$alg" "$N_VAL" "$est" "$REPS_VAL" "$SEMILLA" 2>/tmp/mc_mpi_err.txt); then
+            echo ""
+            echo "ERROR: fallo la validacion de $alg/$est."
+            echo "       Salida de mpirun:"
+            sed 's/^/       /' /tmp/mc_mpi_err.txt
+            echo ""
+            echo "       Si el mensaje es 'prterun was unable to launch the specified"
+            echo "       application', el ejecutable no existe con la misma ruta en"
+            echo "       todas las maquinas."
+            exit 1
+        fi
         get() { echo "$salida" | grep "^$1=" | cut -d= -f2; }
         z_media=$(get Z_MEDIA)
         ratio_desv=$(get RATIO_DESV)
@@ -135,7 +148,7 @@ done
 # porque es la evidencia de que el z-score global no alcanza para detectar
 # un reparto degenerado.
 for alg in $ALGORITMOS; do
-    salida=$($MPIRUN $MPIRUN_OPTS -np 4 "$BIN" validar "$alg" "$N_VAL" misma_semilla "$REPS_VAL" "$SEMILLA" 2>/dev/null)
+    salida=$($MPIRUN $MPIRUN_OPTS -np 4 "$BIN" validar "$alg" "$N_VAL" misma_semilla "$REPS_VAL" "$SEMILLA" 2>/dev/null || true)
     get() { echo "$salida" | grep "^$1=" | cut -d= -f2; }
     echo "      $alg/misma_semilla (control): ratio_desv=$(get RATIO_DESV) ratio_ranks=$(get RATIO_RANKS) z_media=$(get Z_MEDIA) -> valido=$(get VALIDO) (se espera 0)"
     echo "4,$N_VAL,$alg,misma_semilla,$(get PI_EST_MEDIA),$(get PI_EST_DESV),$(get SIGMA_NOMINAL),$(get RATIO_DESV),$(get RATIO_RANKS),$(get Z_MEDIA),$(get Z_RANK_MAX),$(get VALIDO)" >> "$VALID"
@@ -160,7 +173,15 @@ correr() {
     # correr <algoritmo> <estrategia> <N> <P> <rep>
     local alg=$1 est=$2 n=$3 p=$4 rep=$5
     local salida
-    salida=$($MPIRUN $MPIRUN_OPTS -np "$p" "$BIN" "$alg" "$n" "$est" "$SEMILLA" 2>/dev/null)
+    if ! salida=$($MPIRUN $MPIRUN_OPTS -np "$p" "$BIN" "$alg" "$n" "$est" "$SEMILLA" 2>/tmp/mc_mpi_err.txt); then
+        echo ""
+        echo "ERROR: fallo la corrida $alg/$est N=$n P=$p"
+        echo "       Salida de mpirun:"
+        sed 's/^/       /' /tmp/mc_mpi_err.txt
+        echo ""
+        echo "       Lo que se lleva medido hasta aqui esta en $RAW"
+        return 1
+    fi
     if [ -z "$salida" ]; then
         echo "      ERROR: la corrida $alg/$est N=$n P=$p no produjo salida" >&2
         return 1
