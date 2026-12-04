@@ -36,7 +36,10 @@ SEMILLA=${SEMILLA:-42}
 N_EVAL=${N_EVAL:-10}
 
 SALIDA="$RAIZ/experiments/resultados"
-BIN="$RAIZ/bin/matriz_mpi"
+# El script de cluster puede dejar el binario en otra ruta (por ejemplo, en
+# el home) si no se pudo crear el directorio del repositorio en los
+# trabajadores; en ese caso el path viene en BIN_OVERRIDE.
+BIN=${BIN_OVERRIDE:-"$RAIZ/bin/matriz_mpi"}
 RAW="$SALIDA/mpi_raw.csv"
 VALID="$SALIDA/mpi_validacion.csv"
 HOSTFILE=${HOSTFILE:-}
