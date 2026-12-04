@@ -37,3 +37,6 @@ hosts
 # Cache de Python
 __pycache__/
 *.pyc
+
+# Paquetes de resultados entregados (contienen el directorio resultados completo)
+mc_resultados_2.tar.gz
