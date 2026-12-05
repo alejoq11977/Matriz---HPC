@@ -28,6 +28,7 @@ FIGURAS = ('HPCG1-Reto3-JoseAlejandroQuinteroGahona-MeycolKleymQuinteroCastaño_
            'MaríaAngélicaAlvarezGiraldo/figuras')
 
 RAW = f'{BASE}/mc_mpi_raw.csv'
+RAW_LOCAL = os.environ.get('MC_RAW_LOCAL', 'experiments/resultados/local/mc_mpi_raw.csv')
 VALID = f'{BASE}/mc_mpi_validacion.csv'
 EFIC = f'{BASE}/mc_mpi_eficiencia.csv'
 PREC = f'{BASE}/mc_mpi_precision.csv'
@@ -160,6 +161,48 @@ escribir_tabla(
      r'\textbf{ratio}', r'\textbf{ratio rangos}', r'\textbf{Veredicto}'],
     filas)
 
+
+# --- Comparacion entre el cluster (un nucleo) y el equipo local (varios) ---
+# El mismo programa, medido en dos maquinas con distinto numero de nucleos
+# fisicos disponibles. Es la comparacion que permite separar el efecto del
+# modelo de paralelismo del efecto de la saturacion del hardware.
+def cargar_minimos(ruta):
+    d = {}
+    if not os.path.exists(ruta):
+        return d
+    with open(ruta) as f:
+        for row in csv.DictReader(f):
+            clave = (row['algoritmo'], row['estrategia'], int(row['N']), int(row['P']))
+            t = float(row['tiempo'])
+            if clave not in d or t < d[clave]:
+                d[clave] = t
+    return d
+
+
+cl = cargar_minimos(RAW)
+lo = cargar_minimos(RAW_LOCAL)
+filas = []
+if cl and lo:
+    n_max = max(k[2] for k in cl)
+    for alg in ['dartboard', 'buffon']:
+        base_c = cl.get((alg, 'reparto', n_max, 1))
+        base_l = lo.get((alg, 'reparto', n_max, 1))
+        if not base_c or not base_l:
+            continue
+        for p in sorted({k[3] for k in cl if k[0] == alg}):
+            tc = cl.get((alg, 'reparto', n_max, p))
+            tl = lo.get((alg, 'reparto', n_max, p))
+            if not tc or not tl:
+                continue
+            filas.append(
+                f"{alg} & {n_max} & {p} & {tc:.4f} & {base_c / tc:.3f}$\\times$ & "
+                f"{tl:.4f} & {base_l / tl:.3f}$\\times$ \\\\")
+escribir_tabla(
+    'tabla_comparacion.tex', '|l|c|c|r|r|r|r|',
+    [r'\textbf{Algoritmo}', r'\textbf{N}', r'\textbf{P}',
+     r'\textbf{T cluster (s)}', r'\textbf{Speedup cluster}',
+     r'\textbf{T local (s)}', r'\textbf{Speedup local}'],
+    filas)
 
 # --- Copiar las figuras al documento ---
 os.makedirs(FIGURAS, exist_ok=True)

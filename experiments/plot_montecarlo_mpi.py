@@ -23,9 +23,11 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-BASE = 'experiments/resultados'
-RAW = f'{BASE}/mc_mpi_raw.csv'
-VALID = f'{BASE}/mc_mpi_validacion.csv'
+BASE = os.environ.get('MC_BASE', 'experiments/resultados')
+PREFIJO = os.environ.get('MC_PREFIJO', 'mc_mpi')
+RAW = f'{BASE}/{PREFIJO}_raw.csv'
+RAW_LOCAL = os.environ.get('MC_RAW_LOCAL', 'experiments/resultados/local/mc_mpi_raw.csv')
+VALID = f'{BASE}/{PREFIJO}_validacion.csv'
 
 COLOR_EST = {'reparto': 'C0', 'replicar': 'C1', 'misma_semilla': 'C2'}
 COLOR_ALG = {'dartboard': 'C0', 'buffon': 'C1'}
@@ -109,11 +111,11 @@ for alg in algoritmos:
                     f'{100 * speedup / p:.1f}',
                 ])
 
-with open(f'{BASE}/mc_mpi_speedup.csv', 'w', newline='') as f:
+with open(f'{BASE}/{PREFIJO}_speedup.csv', 'w', newline='') as f:
     csv.writer(f).writerows(filas_s)
 print(f"  -> {BASE}/mc_mpi_speedup.csv")
 
-with open(f'{BASE}/mc_mpi_eficiencia.csv', 'w', newline='') as f:
+with open(f'{BASE}/{PREFIJO}_eficiencia.csv', 'w', newline='') as f:
     csv.writer(f).writerows(filas_e)
 print(f"  -> {BASE}/mc_mpi_eficiencia.csv")
 
@@ -128,7 +130,7 @@ if os.path.exists(VALID):
                             row['sigma_nominal'], row['desv'], row['ratio_desv'],
                             row['ratio_ranks'], row['z_media'], row['z_rank_max'],
                             row['valido']])
-    with open(f'{BASE}/mc_mpi_precision.csv', 'w', newline='') as f:
+    with open(f'{BASE}/{PREFIJO}_precision.csv', 'w', newline='') as f:
         csv.writer(f).writerows(filas_p)
     print(f"  -> {BASE}/mc_mpi_precision.csv")
 
@@ -182,7 +184,7 @@ for j, alg in enumerate(algoritmos):
 fig.suptitle('Monte Carlo con MPI: speedup frente a la cantidad de procesos',
              fontsize=13, y=1.02)
 plt.tight_layout()
-plt.savefig(f'{BASE}/mc_mpi_speedup.png', dpi=120, bbox_inches='tight')
+plt.savefig(f'{BASE}/{PREFIJO}_speedup.png', dpi=120, bbox_inches='tight')
 plt.close()
 print(f"  -> {BASE}/mc_mpi_speedup.png")
 
@@ -235,7 +237,7 @@ ax.legend(fontsize=9)
 plt.suptitle('Donde se va el tiempo: el costo de la comunicacion es marginal',
              fontsize=13, y=1.02)
 plt.tight_layout()
-plt.savefig(f'{BASE}/mc_mpi_comunicacion.png', dpi=120, bbox_inches='tight')
+plt.savefig(f'{BASE}/{PREFIJO}_comunicacion.png', dpi=120, bbox_inches='tight')
 plt.close()
 print(f"  -> {BASE}/mc_mpi_comunicacion.png")
 
@@ -259,7 +261,7 @@ ax.set_title('Independencia de los flujos: dispersion del estimador frente a la 
              '(banda verde = rango aceptable; por encima = los flujos estan correlacionados)')
 ax.grid(True, axis='y', alpha=0.3)
 plt.tight_layout()
-plt.savefig(f'{BASE}/mc_mpi_precision.png', dpi=120, bbox_inches='tight')
+plt.savefig(f'{BASE}/{PREFIJO}_precision.png', dpi=120, bbox_inches='tight')
 plt.close()
 print(f"  -> {BASE}/mc_mpi_precision.png")
 

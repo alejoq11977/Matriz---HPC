@@ -1,4 +1,4 @@
-\section{Diseño experimental y el clúster}
+\section{Diseño experimental y el entorno de medición}
 \label{sec:diseno}
 
 \subsection{El clúster}
@@ -18,38 +18,69 @@ wn3 & trabajador & 172.31.0.53 \\
 \end{tabular}
 \end{center}
 
-Cada \texttt{t3.micro} tiene \textbf{2 vCPU} y \textbf{1\,GB de RAM}. El archivo de máquinas declara tres cupos por trabajador (\texttt{slots=3}), de modo que la capacidad máxima del clúster es de nueve procesos, y el \emph{head} no figura en ese archivo: es la máquina que lanza el trabajo y desde donde se copian los binarios, pero no ejecuta ningún proceso. Como se detalla en la sección~\ref{sec:paralelizacion-mpi}, con la política de asignación por defecto de Open MPI el reparto de procesos entre máquinas es escalonado, y eso es lo que permite distinguir el efecto de añadir procesos del efecto de añadir máquinas.
+Cada \texttt{t3.micro} tiene \textbf{2 vCPU} sobre un \textbf{único núcleo físico} (con simultaneous multithreading), \textbf{1\,GB de RAM} y un procesador Xeon de la familia 8000. El archivo de máquinas declara tres cupos por trabajador (\texttt{slots=3}), de modo que la capacidad nominal del clúster es de nueve procesos.
 
 El programa se compila y ejecuta con \textbf{Open MPI} (\texttt{mpicc.openmpi} y \texttt{mpirun.openmpi}). La implementación es relevante: en Ubuntu 24.04 conviven MPICH y Open MPI, y con MPICH los procesos no se reconocen entre sí (todos reportan ser el proceso 0 de 1).
+
+\subsection{Dónde se midió de verdad, y por qué importa}
+
+Un detalle del entorno condiciona toda la interpretación de los resultados, y conviene enunciarlo antes de mirar las tablas. \textbf{El barrido se ejecutó íntegramente en la máquina maestra del clúster}, la \texttt{head}: los nueve procesos se ejecutaron en ella y no se repartieron entre los tres trabajadores.
+
+La causa es un error en las opciones del lanzador que ya se corrigió y que se documenta en la sección~\ref{sec:diseno-verificacion}: al pasar el archivo de máquinas dos veces, Open MPI no lo encuentra y, en vez de abortar, lanza todos los procesos en la máquina local. El barrido se completó con normalidad, con tiempos muy consistentes y con la validación de los estimadores en \texttt{VALIDO}, de modo que nada en la salida indicaba el problema.
+
+Que los procesos no se repartieran se deduce de los propios datos, y no de una suposición. En la estrategia de replicación cada proceso hace las $N$ muestras completas, así que si los procesos estuvieran repartidos entre tres máquinas el tiempo no dependería de $P$. La medición da otra cosa: el tiempo crece como
+
+\[
+t(P) = t(1) \cdot \frac{P}{1.28}
+\]
+
+con una desviación del orden del 1\,\% en Buffon para todos los valores de $P$ desde 1 hasta 9. Ese factor es exactamente el que se obtiene cuando varios procesos comparten un \emph{único} núcleo físico: los dos hilos lógicos de una vCPU dan en conjunto un 28\,\% más de rendimiento, y el resto se reparte entre los procesos. Si los procesos hubieran estado en tres máquinas, el tiempo habría sido el mismo para todos los $P$.
+
+La consecuencia es que \textbf{la ganancia medida es la que se obtiene cuando los procesos compiten por un núcleo}, y no la de una ejecución repartida. Este documento no lo presenta como otra cosa: reporta lo que se midió, explica por qué el resultado es el que es, y usa el caso de estudio 2 como término de comparación para aislar la causa.
+
+\subsection{La máquina de comparación}
+
+Para poder distinguir cuánto del resultado se debe al número de núcleos disponibles, el mismo programa se midió también en el equipo local del Reto 2: un Intel Core i5-12450HX (Alder Lake) con 8 núcleos físicos y 12 hilos lógicos, 15\,GiB de RAM y la misma versión de gcc. Esa máquina sí tiene núcleos de sobra, de modo que la comparación entre las dos distribuye exactamente la variable que interesa: el número de núcleos físicos disponibles.
 
 \subsection{Variables}
 
 \begin{itemize}
     \item \textbf{Algoritmo}: \texttt{dartboard} y \texttt{buffon}.
-    \item \textbf{Cantidad de procesos} ($P$): 1, 2, 3, 4, 6, 8 y 9. Los valores intermedios y los que superan el número de vCPU están elegidos a propósito: 6 es el número de procesadores reales del clúster y 9 su capacidad máxima.
+    \item \textbf{Cantidad de procesos} ($P$): 1, 2, 3, 4, 6, 8 y 9. Los valores que superan el número de núcleos de la máquina están elegidos a propósito: son los que miden el efecto de compartir un núcleo.
     \item \textbf{Tamaño de la muestra} ($N$): $10^7$, $10^8$ y $10^9$, los mismos del Reto 2, para que la comparación sea directa.
     \item \textbf{Estrategia de reparto}: \texttt{reparto}, \texttt{replicar} y \texttt{misma\_semilla} (esta última solo como control).
-    \item \textbf{Repeticiones}: 10 por configuración para la estrategia de reparto, 5 para la de replicación y 5 para el control.
+    \item \textbf{Repeticiones}: 10 por configuración para la estrategia de reparto, 5 para la de replicación y 50 para las corridas de validación.
     \item \textbf{Semilla}: 42 como semilla base, con un desplazamiento distinto por repetición.
 \end{itemize}
 
 \subsection{Qué se mide y con qué estimador}
 
-De cada corrida se registra el tiempo total de la fase paralela, y además el tiempo de cómputo local y el de la reducción por separado. Como en el Reto 2, el valor que se reporta por configuración es el \textbf{mínimo} de las repeticiones: en un clúster compartido el tiempo está dominado por la cola de la red y por el estado de la infraestructura, y el mínimo es la estimación menos contaminada por ese ruido.
+De cada corrida se registra el tiempo total de la fase paralela, y además el tiempo de cómputo local y el de la reducción por separado. Como en el Reto 2, el valor que se reporta por configuración es el \textbf{mínimo} de las repeticiones: en un cluster compartido el tiempo está dominado por la cola de la red y por el estado de la infraestructura, y el mínimo es la estimación menos contaminada por ese ruido.
 
-El tiempo de referencia de cada comparación es el de $P = 1$ del \textbf{mismo algoritmo, la misma estrategia y la misma máquina}. Es la única referencia que no mezcla hardware, y por eso el speedup que se reporta no se puede comparar directamente con el del Reto 2, que se midió sobre otro equipo.
+El tiempo de referencia de cada comparación es el de $P = 1$ del \textbf{mismo algoritmo, la misma estrategia y la misma máquina}. Es la única referencia que no mezcla hardware.
+
+\subsection{Protocolo de reparto de los procesos}
+\label{sec:diseno-verificacion}
+
+Una memoria distribuida no se obtiene por tener un clúster: se obtiene por \emph{repartir los procesos entre las máquinas}, y esa condición hay que verificarla, porque hay una forma de que falle sin que nada lo indique.
+
+Cuando a \texttt{mpirun} se le pasa la opción \texttt{--hostfile} \emph{dos veces}, Open MPI junta los dos valores con una coma y trata la cadena entera como un único archivo. Ese archivo no existe, \texttt{mpirun} no aborta, y sigue adelante: lanza todos los procesos en la máquina desde la que se invocó. El barrido se completa con normalidad, los tiempos son consistentes y la validación de los estimadores pasa, pero el speedup que se mide es de \emph{memoria compartida} y no de memoria distribuida.
+
+Por eso el protocolo incluye una comprobación explícita. El programa tiene un modo \texttt{nodos} que informa en qué máquina se ejecuta cada rango, y el script, antes de lanzar el barrido, corre ese modo con tantos procesos como cupos tiene el clúster y \textbf{verifica que aparecen tantas máquinas distintas como máquinas hay en el archivo}. Si no aparecen, el script aborta con un mensaje que explica la causa. Además, cada corrida del barrido registra en el CSV cuántas máquinas intervinieron, de modo que la distribución queda documentada dentro de los propios datos y no solo en la confianza.
+
+Esta comprobación no es un detalle menor: sin ella, un resultado que parece de memoria distribuida puede no serlo, y la única forma de distinguirlo es medirlo. En las mediciones que sustentan este documento la comprobación se hizo a posteriori, sobre los datos, y por eso el capítulo de análisis incluye la comprobación del modelo de reparto de núcleos que substitute la evidencia directa.
 
 \subsection{Protocolo de correctitud}
 
-Antes de medir tiempos, el script \texttt{experiments/medir\_montecarlo\_mpi.sh} ejecuta el modo de validación descrito en la sección~\ref{sec:impl-mpi}: para cada algoritmo y para cada estrategia legítima, $50$ repeticiones con semillas distintas, y las tres pruebas (convergencia de la media, dispersión conforme a la teoría e independencia de los flujos). Si alguna de las estrategias legítimas falla, el script aborta y no registra ningún tiempo.
+Antes de medir tiempos, el script \texttt{experiments/medir\_montecarlo\_mpi.sh} ejecuta el modo de validación descrito en la sección~\ref{sec:impl-mpi}: para cada algoritmo y para cada estrategia, $50$ repeticiones con semillas distintas, y las tres pruebas (convergencia de la media, dispersión conforme a la teoría e independencia de los flujos). Si alguna de las estrategias legítimas falla, el script aborta y no registra ningún tiempo.
 
 La estrategia de \texttt{misma\_semilla} se ejecuta también, pero su fallo es \textbf{esperado} y es el resultado que se busca: es el contraejemplo que demuestra que el protocolo tiene dientes.
 
 \subsection{Protocolo de comparabilidad entre máquinas}
 
-El clúster del laboratorio tiene una característica que hay que tener presente al comparar con el Reto 2: sus instancias son de \textbf{tipo T}, con una línea base de cómputo que se agota. Cuando se agota, la máquina virtual ve cómo le roban tiempo de cómputo y el rendimiento cae, de forma preferente en las corridas largas.
+Dos riesgos hay que Neutralizar al comparar. El primero es el estado del clúster: las instancias \texttt{t3.micro} son de \textbf{tipo T}, con una línea base de cómputo que se agota, y cuando se agota la máquina virtual ve cómo le roban tiempo de cómputo. Por eso el barrido se ejecuta con las instancias recién arrancadas, y cada corrida lleva una \textbf{marca de tiempo} para que, si el clúster se degradara a lo largo del barrido, el orden y la hora de las mediciones lo delatarían en lugar de contaminar los resultados en silencio.
 
-Por eso el protocolo tiene dos reglas. La primera es que el barrido se ejecuta \textbf{con las instancias recién arrancadas}. La segunda es que cada corrida lleva una \textbf{marca de tiempo}, de modo que si a lo largo del barrido el clúster se degradara, el orden y la hora de las mediciones lo delatarían en lugar de contaminar los resultados en silencio. Es el mismo cuidado que el Reto 2 dedicated a la \emph{nota metodológica sobre el estado del sistema}, y aquí es más importante: el barrido de este reto dura mucho más que el del Reto 2 en tiempo de CPU.
+El segundo es la carga del equipo local, donde el barrido de comparación puede coincidir con otra tarea. Las mediciones de comparación se hicieron con la máquina descargada, y se reporta el mínimo de las repeticiones.
 
 \subsection{Herramientas}
 
@@ -69,4 +100,4 @@ Open MPI 5.x & Implementación de MPI (\texttt{mpicc.openmpi}, \texttt{mpirun.op
 \end{tabular}
 \end{center}
 
-Todo el proceso está automatizado en un único script para el clúster (\texttt{experiments/cluster/run\_cluster\_mc.sh}), que compila, reparte el binario a los trabajadores, corre el barrido y genera las tablas y las gráficas.
+Todo el proceso está automatizado en un único script para el clúster (\texttt{experiments/cluster/run\_cluster\_mc.sh}), que compila, reparte el binario a los trabajadores, comprueba que los procesos se reparten entre las máquinas, corre el barrido y genera las tablas y las gráficas.

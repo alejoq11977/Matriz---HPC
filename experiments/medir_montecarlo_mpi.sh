@@ -46,7 +46,9 @@ SEMILLA=${SEMILLA:-42}
 N_VAL=${N_VAL:-10000000}
 REPS_VAL=${REPS_VAL:-50}
 
-SALIDA="$RAIZ/experiments/resultados"
+# El directorio de salida se puede cambiar para no pisar los resultados
+# de otra corrida (por ejemplo, una local y otra del cluster).
+SALIDA=${MC_SALIDA:-$RAIZ/experiments/resultados}
 # El script de cluster puede dejar el binario en otra ruta (por ejemplo, en
 # el home) si no se pudo crear el directorio del repositorio en los
 # trabajadores; en ese caso el path viene en BIN_OVERRIDE.

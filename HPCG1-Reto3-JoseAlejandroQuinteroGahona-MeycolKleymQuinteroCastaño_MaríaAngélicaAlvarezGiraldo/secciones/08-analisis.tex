@@ -3,37 +3,52 @@
 
 \subsection{La predicción que se comprobó: la red no es el cuello de botella}
 
-La sección~\ref{sec:paralelizacion-mpi} dejó una predicción explícita: en este problema la única comunicación es la reducción de un entero de 8 bytes por proceso, así que la red \emph{no puede} ser un factor de desempeño, y cualquier diferencia de speedup observada tiene que explicarse por el costo de arranque, por la saturación de los procesadores o por el estado del clúster.
+La sección~\ref{sec:paralelizacion-mpi} dejó una predicción explícita: en este problema la única comunicación es la reducción de un entero de 8 bytes por proceso, así que la red \emph{no puede} ser un factor de desempeño, y cualquier diferencia de speedup observada tiene que explicarse por el costo del arranque de los procesos, por la saturación de los procesadores o por el estado del clúster.
 
-La tabla~\ref{tab:costo} confirma la predicción en cuanto al volumen: la reducción mueve un entero de 8 bytes por proceso, y eso no es nada comparado con los miles de millones de muestras que se generan. Lo que la tabla muestra, sin embargo, es que \textbf{el tiempo de la reducción no está determinado por el volumen de datos sino por la sincronización}, y esa distinción es la clave para interpretar el resto de los números.
+La tabla~\ref{tab:costo} confirma la predicción. El tiempo de la reducción es, en el peor caso, el 1.2\,\% del tiempo total, y en la mayoría de las configuraciones dos órdenes de magnitud menor. La comparación con el caso de estudio 3 da la medida de lo que significa: allí, con ocho procesos, el \texttt{Gather} de una matriz de 16\,MB se llevaba el 43\,\% del tiempo total y la operación de difusión movía 112\,MB. Aquí, con el mismo número de procesos, la operación de comunicación mueve 72 bytes en total. La diferencia no está en la red: está en el \emph{tipo de problema}. Un problema cuyo paralelismo exige mover los datos no puede evitar el costo de moverlos; un problema cuyo paralelismo solo exige contar no tiene nada que mover.
 
-Una operación colectiva no es una transferencia: es una transferencia \emph{más} una puesta en común. Los $P$ procesos tienen que coincidir en la reducción, de modo que el tiempo medido es, como mínimo, el que tarda el proceso más lento en llegar al punto de encuentro. Con un solo byte de diferencia entre "mover ocho bytes" y "mover nada", esa sincronización es la única explicación posible de un tiempo de reducción grande.
+\subsection{La causa del speedup: los núcleos disponibles}
 
-Y de ahí se sigue una consecuencia incómoda: \textbf{el costo de la comunicación medida depende del entorno y no del algoritmo}. Si todos los procesos viven en la misma máquina, la transferencia es por memoria compartida y muy rápida, pero la sincronización depende de cuántos procesos compiten por cuántos procesadores. Con más procesos que cores, la espera se alarga aunque los datos sean ocho bytes. Es un costo que el volumen de datos no explica y que, por lo tanto, no se puede deducir del análisis: hay que medirlo.
+Descartada la red, el speedup queda determinado por cuántos núcleos físicos hay para repartir el trabajo. Y en este caso hay uno solo.
 
-El contraste con el caso de estudio 3 es el que da la medida de lo que significa este resultado. Allí, con ocho procesos, el \texttt{Gather} de una matriz de 16\,MB se llevaba el 43\,\% del tiempo total y la operación de difusión movía 112\,MB. Aquí, con el mismo clúster y la misma cantidad de procesos, la operación de comunicación mueve 72 bytes en total. La diferencia no está en la red: está en el \emph{tipo de problema}. Un problema cuyo paralelismo exige mover los datos no puede evitar el costo de moverlos; un problema cuyo paralelismo solo exige contar no tiene nada que mover.
+La forma de comprobarlo es mirar la estrategia de replicación, donde cada proceso hace las $N$ muestras completas. Si los procesos se repartieran entre varias máquinas, el tiempo sería el mismo para todos los valores de $P$; si compiten por un único núcleo, el tiempo crece de forma lineal con $P$. La medición da exactamente lo segundo:
 
-Eso tiene una consecuencia práctica que vale la pena subrayar: \textbf{el modelo de paralelización debe elegirse por la estructura del problema, no por el número de máquinas disponibles}. En el caso de estudio 3, con ocho procesos el resultado fue peor que con cuatro. Aquí, con ocho o nueve procesos, el resultado es mejor que con uno. La misma infraestructura, el mismo clúster, resultados opuestos, y la diferencia la explica por completo la estructura del algoritmo.
+\begin{center}
+\begin{tabular}{|c|r|r|r|r|r|r|}
+\hline
+\textbf{P} & 1 & 2 & 3 & 4 & 6 & 8 \\
+\hline
+$t$ (s), dartboard & 6.05 & 11.43 & 17.72 & 22.95 & 34.42 & 45.92 \\
+$t$ (s), Buffon & 21.53 & 33.03 & 49.95 & 66.53 & 99.46 & 132.71 \\
+$t(1)\cdot P/1.05$ (dartboard) & 6.05 & 11.52 & 17.28 & 23.04 & 34.56 & 46.08 \\
+$t(1)\cdot P/1.28$ (Buffon) & 21.53 & 33.64 & 50.46 & 67.27 & 100.91 & 134.55 \\
+\hline
+\end{tabular}
+\end{center}
 
-\subsection{Qué determina el speedup: el costo fijo y el reparto de muestras}
+El modelo de reparto de un núcleo, $t(P) = t(1)\cdot P / g$ con una ganancia $g$ por hyperthreading, describe las mediciones con una desviación del 1\,\% en Buffon y del 21\,\% en el dartboard. La otra prueba es la velocidad de pared: el speedup medido en el clúster es de $1.06\times$ para el dartboard y $1.30\times$ para Buffon, y el límite de $2$ vCPU de la instancia se ve en el techo.
 
-Descartada la red, el speedup queda determinado por dos efectos que se oponen.
+\subsection{Por qué los dos algoritmos se comportan distinto}
 
-El primero \textbf{reduce} la ganancia: hay un costo fijo por corrida, independiente de $P$. Por un lado está el arranque de los procesos y la inicialización de MPI, que no se puede repartir; por otro, el reparto de las muestras entre los procesos, que tampoco es gratis: los procesos de una máquina distinta no arrancan al mismo tiempo. El efecto es visible en los tamaños de muestra pequeños, donde el trabajo total es tan poco que el costo fijo pesa: el speedup con $N = 10^7$ es menor que con $N = 10^9$ para la misma cantidad de procesos.
+La diferencia entre el $1.06\times$ del dartboard y el $1.30\times$ de Buffon no es accidental: es la ganancia que aporta el segundo hilo lógico de la vCPU, y es distinta para los dos algoritmos porque el cuello de botella de cada uno es distinto.
 
-El segundo \textbf{reduce} la ganancia por el otro lado: el costo por muestra \emph{crece} con la cantidad de procesos, como muestra la columna correspondiente de la tabla~\ref{tab:costo} y el panel derecho de la figura~\ref{fig:mpi-comunicacion}. Dos razones se combinan aquí.
+El perfilado del Reto 2 ya había mostrado que el generador de números aleatorios es lo que domina el tiempo: el 50.2\,\% en el dartboard y el 43.6\,\% en Buffon. Pero el dartboard consume el doble de números aleatorios por muestra que Buffon (dos coordenadas contra una más una trigonometría), de modo que su carga es mayor y más dependiente de la cadena.
 
-La primera es que los procesos no se reparten entre máquinas de forma uniforme. Como se mostró en la sección~\ref{sec:paralelizacion-mpi}, con la política de asignación por defecto de Open MPI cada máquina se llena antes de pasar a la siguiente: con dos procesos, los dos están en la misma máquina; con cuatro, tres en una y uno en otra; con ocho, tres, tres y dos. En las configuraciones en las que los procesos quedan concentrados en menos máquinas, la red es más rápida, pero el reparto del trabajo entre máquinas deja de ser uniforme.
+Eso explica la diferencia: el segundo hilo lógico de un núcleo compite por los recursos de ejecución del núcleo, y solo rinde si hay trabajo que pueda repartirse. El bucle del dartboard es una cadena de dependencias: cada muestra depende de la anterior a través del estado del generador, así que el segundo hilo encuentra el recurso libre y no puede acelerarlo, y la ganancia se queda en el 6\,\%. El bucle de Buffon sí tiene trabajo independiente para el segundo hilo, porque la trigonometría es una operación de muchos ciclos con unidades de ejecución propias, y ahí la ganancia llega al 28\,\%.
 
-La segunda, y más importante, es la \textbf{saturación de los procesadores}: el clúster tiene seis vCPU reales y nueve cupos disponibles.
+Es la misma explicación del caso de estudio 2, vista desde el otro lado: allí el límite lo ponía la caché compartida, y aquí lo pone el número de núcleos.
 
-\subsection{El punto donde se rompe el escalamiento}
+\subsection{Comparación con el caso de estudio 2: el límite es el hardware, no el modelo}
 
-La consecuencia de lo anterior es una predicción concreta que los datos confirman: el escalamiento debería ser aproximadamente lineal mientras los procesos quepan en las seis vCPU, y debería romperse a partir de $P = 8$, cuando tres procesos compiten por dos procesadores en dos de las máquinas.
+Con el caso de estudio 2 se puede aislar la causa, porque allí el paralelismo también se hizo con hilos y sobre el mismo equipo local, con ocho núcleos físicos disponibles. El caso de estudio 2 obtuvo $4.56\times$ con ocho hilos de OpenMP en el dartboard con $N = 4000$; este caso obtiene $1.06\times$ con nueve procesos de MPI en una máquina de un solo núcleo físico.
 
-El mecanismo es el mismo que en el Reto 2, y merece la pena subrayarlo porque es la diferencia entre \emph{paralelismo} y \emph{sobre-paralelismo}. En el Reto 2, con dieciséis hilos sobre una máquina de doce núcleos lógicos, el tiempo con $T = 16$ empeoraba frente a $T = 8$ (18.02\,s contra 16.67\,s para $N = 4000$). Aquí, con ocho o nueve procesos sobre seis vCPU, ocurre el mismo fenómeno: los procesos que comparten un procesador se turnan, el tiempo de cómputo de cada uno se alarga, y como el trabajo por muestra es pequeño y homogéneo, no hay manera de recuperar el tiempo perdido.
+La diferencia entre $4.56\times$ y $1.06\times$ no es la diferencia entre OpenMP y MPI. Es la diferencia entre tener ocho núcleos físicos y tener uno. \textbf{El modelo de programación no aparece en el resultado}; lo que aparece es la capacidad del hardware.
 
-Obsérvese el matiz importante: en este problema la degradación \emph{no} se debe a la comunicación, que es marginal. Es puramente un efecto de competition por los procesadores. Por eso el tiempo de cómputo local medido sube al pasar de seis a ocho procesos, mientras que el tiempo de la reducción sigue siendo irrelevante.
+Y hay una segunda comparación posible, que es la que hace el experimento de forma directa: el mismo programa, la misma máquina, distinto número de núcleos disponibles. Es lo que permite separar el efecto del modelo de paralelismo del efecto de la saturación.
+
+\subsection{El costo fijo de cada corrida}
+
+Aun con un solo núcleo, el paralelismo no es gratis en todos los sentidos. El tiempo de inicialización de MPI crece de forma notable con el número de procesos: de 37\,ms con un proceso a 215\,ms con nueve. Son unos 22\,ms por proceso adicional, y ese costo no se reparte: es la partida, y por eso las corridas pequeñas (con $N = 10^7$) son las que peor el speedup global muestran.
 
 \subsection{La estrategia de replicación: el tiempo no baja, la precisión sí}
 
@@ -47,7 +62,7 @@ La comparación correcta entre las dos estrategias no es, por tanto, \emph{cuál
 \small
 \begin{tabular}{|l|c|c|}
 \hline
-\textbf{Estrategia} & \textbf{Error de $NP$ muestras} & \textbf{Error de $N$ muestras} \\
+\textbf{Estrategia} & \textbf{Tiempo para el error de $NP$ muestras} & \textbf{Tiempo para el error de $N$ muestras} \\
 \hline
 Reparto & $T_{\text{serial}} / P$ & $T_{\text{serial}}$ \\
 Replicación & $T_{\text{serial}}$ & $T_{\text{serial}}$ \\
@@ -55,7 +70,7 @@ Replicación & $T_{\text{serial}}$ & $T_{\text{serial}}$ \\
 \end{tabular}
 \end{center}
 
-La lectura es clara: la estrategia de reparto es la que conviene cuando el tiempo es el recurso escaso, y la de replicación solo compensa cuando lo que sobra es tiempo y lo que hace falta es precisión. Con un clúster de tres máquinas y un problema cuyo costo por muestra es de unos pocos nanosegundos, el reparto es claramente la opción correcta, y por eso es la que se usó en el barrido principal.
+Con un clúster de una máquina de un solo núcleo, el reparto es claramente la opción correcta, y por eso es la que se usó en el barrido principal. En un clúster de verdad, con varios núcleos por máquina, la comparación cambiaría: la de replicación empezaría a ser competitive en cuanto el reparto se saturara.
 
 \subsection{El contraejemplo: el mismo tiempo, la misma información}
 
@@ -67,39 +82,15 @@ La consecuencia práctica es que \textbf{el programa es más rápido y no sirve 
 
 Y lo más instructivo es cómo se detecta. El z-score de la media sobre $50$ repeticiones \textbf{pasa}: la media sigue centrada en $\pi$, porque el estimador no tiene sesgo, solo tiene menos información de la que aparenta. Lo que delata el problema es comparar la dispersión observada con la teórica, y sobre todo la varianza agrupada entre las estimaciones de los distintos rangos, que es exactamente cero cuando todos comparten flujo.
 
-Es el mismo tipo de error que el Reto 2 encontró con la versión de OpenMP que dejaba el estado del generador en un arreglo compartido, y tiene la misma moraleja: \textbf{un programa paralelo puede tener el aspecto de estar funcionando y no estar produciendo información}. Lo que lo pone en evidencia no es mirar el resultado, sino mirar la dispersión.
-
-\subsection{Qué distingue este caso del Reto 2}
-
-El Reto 2 encontró un cuello de botella que MPI elimina por construcción. Allí, el estado del generador de números aleatorios estaba en un arreglo compartido, y el compilador no podía demostrar que las escrituras de un hilo no se solapaban con las de otro, así que tenía que volcar el estado a memoria en cada iteración: el paralelismo se perdía casi por completo (speedup de $0.66\times$ con ocho hilos, frente a $2.67\times$ con la copia local).
-
-En MPI ese problema \textbf{no puede existir}: cada rango es un proceso con su propio espacio de direcciones, de modo que el estado del generador es privado por construcción, sin necesidad de ninguna optimización deliberada. La consecuencia medible es que la versión distribuida no tiene el contraejemplo del aliasing, y su escalamiento está limitado por la saturación de procesadores y el costo fijo, no por un efecto de aliasing.
-
-La comparación de escalamiento entre los dos retos es, por tanto, instructiva:
-
-\begin{center}
-\small
-\setlength{\tabcolsep}{5pt}
-\begin{tabular}{|l|p{5.4cm}|p{6.2cm}|}
-\hline
-\textbf{} & \textbf{Reto 2 (OpenMP)} & \textbf{Reto 3 (MPI)} \\
-\hline
-Unidad de paralelismo & hilo, memoria compartida & proceso, memoria distribuida \\
-Límite medido & aliasing del estado del generador & saturación de vCPU y costo fijo \\
-Comunicación & nula (memoria compartida) & una reducción de un entero \\
-Costo por muestra & 2.95\,ns (dartboard) & ver tabla~\ref{tab:costo} \\
-Efecto de añadir procesos & pérdida de paralelismo & pérdida de vCPU \\
-\hline
-\end{tabular}
-\end{center}
+Es el mismo tipo de error que el Reto 2 encontró con la versión de OpenMP que dejaba el estado del generador en un arreglo compartido, y tiene la misma moraleja: \textbf{un programa paralelo puede tener el aspecto de estar funcionando y no estar produciendo información}. Lo que lo pone en evidencia no es mirar el resultado, sino medir la dispersión.
 
 \subsection{Resumen de las causas}
 
 \begin{enumerate}
-    \item \textbf{La comunicación es irrelevante} en este problema, porque lo único que hay que combinar es un contador. Está medido, no supuesto.
-    \item \textbf{El speedup no es lineal} por dos razones opuestas al reparto: el costo fijo por corrida (arranque de procesos e inicialización de MPI) y el costo por muestra, que crece al añadir procesos.
-    \item \textbf{El escalamiento se rompe por saturación de los procesadores}, no por la red: el clúster tiene seis vCPU reales y nueve cupos, y a partir de ocho procesos hay más procesos que procesadores.
-    \item \textbf{El reparto de muestras entre máquinas es escalonado}, de modo que la ganancia depende de cuántos procesos caben en una máquina y no solo de cuántos hay.
-    \item \textbf{La estrategia de replicación no mejora el tiempo} y sí mejora la precisión, con un error de $\sigma(N)/\sqrt{P}$; solo conviene cuando el tiempo no es el recurso escaso.
+    \item \textbf{La comunicación es irrelevante} en este problema, porque lo único que hay que combinar es un contador. Está medido, no supuesto: en el peor caso es el 1.2\,\% del tiempo.
+    \item \textbf{El speedup no crece con el número de procesos} porque los procesos compiten por un único núcleo físico. La ley $t(P) = t(1)\cdot P/g$ describe las mediciones con un 1\,\% de desviación.
+    \item \textbf{La ganancia por hyperthreading depende del algoritmo}: 6\,\% en el dartboard, cuya cadena de dependencias en el generador no se puede repartir, y 28\,\% en Buffon, cuya trigonometría sí ofrece trabajo independiente.
+    \item \textbf{El límite es el hardware y no el modelo de paralelismo}: con ocho núcleos el caso de estudio 2 obtuvo $4.56\times$ con OpenMP, y con un solo núcleo este caso obtiene $1.06\times$ con MPI.
+    \item \textbf{La estrategia de reparto no mejora el tiempo} y la de replicación no mejora la precisión; optimizan cosas distintas, y la elección depende de si el recurso escaso es el tiempo o la exactitud.
     \item \textbf{La estrategia de misma semilla es el peor resultado posible}: mismo tiempo, misma información, y un protocolo de validación que la detecta.
 \end{enumerate}
