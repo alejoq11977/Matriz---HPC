@@ -162,6 +162,35 @@ fi
 echo "      OK"
 echo ""
 
+# Comprobacion de que los procesos se reparten entre las maquinas. Sin esto,
+# un hostfile que no se este usando pasa desapercibido: mpirun no aborta,
+# lanza todos los procesos en la maquina local y el speedup que se mide es de
+# memoria compartida, no distribuida.
+EXPECTADAS=$(echo $MAQUINAS | wc -w)
+SLOTS_TOTAL=$((SLOTS * EXPECTADAS))
+NP_CHECK=$SLOTS_TOTAL
+[ "$NP_CHECK" -gt 9 ] && NP_CHECK=9
+OBTENIDAS=$($MPIRUN $MPIRUN_OPTS -np $NP_CHECK "$BIN" nodos 2>/dev/null | grep '^NODOS=' | cut -d= -f2)
+if [ -z "$OBTENIDAS" ] || [ "$OBTENIDAS" -lt 2 ]; then
+    echo ""
+    echo "ERROR: los procesos NO se repartieron entre las maquinas."
+    echo "       Con $NP_CHECK procesos se detectaron ${OBTENIDAS:-0} maquinas distintas"
+    echo "       (se esperaban $EXPECTADAS)."
+    echo ""
+    echo "       El archivo de maquinas no se esta usando. La causa habitual es"
+    echo "       pasar la opcion --hostfile dos veces: Open MPI junta los dos"
+    echo "       valores con una coma, no encuentra ese archivo y, sin avisar,"
+    echo "       lanza todos los procesos en el head. En ese caso el speedup"
+    echo "       medido no es de memoria distribuida."
+    exit 1
+fi
+if [ "$OBTENIDAS" -lt "$EXPECTADAS" ]; then
+    echo "      AVISO: $NP_CHECK procesos sobre $OBTENIDAS maquinas (se esperaban $EXPECTADAS)."
+else
+    echo "      $NP_CHECK procesos repartidos en $OBTENIDAS maquinas: OK"
+fi
+echo ""
+
 # --- [5/6] Barrido ---
 echo "[5/6] Corriendo el barrido de desempeno..."
 export MPIRUN="$MPIRUN"

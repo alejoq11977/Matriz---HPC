@@ -5,6 +5,7 @@
 
 #include <mpi.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "pi.h"
 #include "pi_mpi.h"
@@ -38,10 +39,54 @@ static void uso(const char *prog) {
     fprintf(stderr,
             "Uso: %s <dartboard|buffon> <N> <estrategia> [semilla]\n"
             "       %s validar <dartboard|buffon> <N> <estrategia> <repeticiones> [semilla]\n"
+            "       %s nodos\n"
             "\n"
             "Algoritmos : dartboard, buffon\n"
             "Estrategias: reparto, replicar, misma_semilla\n",
-            prog, prog);
+            prog, prog, prog);
+}
+
+// Modo nodos: informa en que maquina se ejecuta cada rango y cuantas
+// maquinas distintas intervienen. Sirve para comprobar que el archivo de
+// maquinas se esta usando: si todos los procesos caen en el mismo nodo,
+// el speedup medido no es de memoria distribuida sino de memoria compartida.
+static int modo_nodos(MPI_Comm comm) {
+    int rank, P;
+    MPI_Comm_rank(comm, &rank);
+    MPI_Comm_size(comm, &P);
+
+    char host[256];
+    if (gethostname(host, sizeof(host)) != 0) {
+        snprintf(host, sizeof(host), "desconocido");
+    }
+
+    char *todos = NULL;
+    if (rank == 0) {
+        todos = malloc((size_t)P * sizeof(host));
+    }
+    MPI_Gather(host, (int)sizeof(host), MPI_CHAR, todos, (int)sizeof(host),
+               MPI_CHAR, 0, comm);
+
+    if (rank == 0) {
+        int distintos = 0;
+        for (int r = 0; r < P; r++) {
+            const char *h = todos + (size_t)r * sizeof(host);
+            int visto = 0;
+            for (int q = 0; q < r; q++) {
+                if (strcmp(h, todos + (size_t)q * sizeof(host)) == 0) {
+                    visto = 1;
+                    break;
+                }
+            }
+            if (!visto) distintos++;
+        }
+        printf("NODOS=%d\n", distintos);
+        for (int r = 0; r < P; r++) {
+            printf("HOST_RANK_%d=%s\n", r, todos + (size_t)r * sizeof(host));
+        }
+        free(todos);
+    }
+    return 0;
 }
 
 // Estadisticos de la distribucion de las estimaciones por rank.
@@ -130,6 +175,33 @@ static int modo_corrida(pi_algoritmo algoritmo, pi_estrategia estrategia,
     pi_mpi_recolectar_por_rank(&res, comm, pis, hits);
     MPI_Gather(&res.N_local, 1, MPI_LONG, n_local, 1, MPI_LONG, 0, comm);
 
+    // Maquinas donde corrio cada rango. Se calcula despues de las fases
+    // medidas, asi que no altera los tiempos.
+    char host[256];
+    if (gethostname(host, sizeof(host)) != 0) {
+        snprintf(host, sizeof(host), "desconocido");
+    }
+    char *hosts = NULL;
+    if (rank == 0) {
+        hosts = malloc((size_t)P * sizeof(host));
+    }
+    MPI_Gather(host, (int)sizeof(host), MPI_CHAR, hosts, (int)sizeof(host),
+               MPI_CHAR, 0, comm);
+    int maquinas = 0;
+    if (rank == 0) {
+        for (int r = 0; r < P; r++) {
+            const char *h = hosts + (size_t)r * sizeof(host);
+            int visto = 0;
+            for (int q = 0; q < r; q++) {
+                if (strcmp(h, hosts + (size_t)q * sizeof(host)) == 0) {
+                    visto = 1;
+                    break;
+                }
+            }
+            if (!visto) maquinas++;
+        }
+    }
+
     if (rank == 0) {
         stats_ranks st;
         calcular_stats_ranks(pis, n_local, algoritmo, P, &st);
@@ -142,6 +214,7 @@ static int modo_corrida(pi_algoritmo algoritmo, pi_estrategia estrategia,
         printf("ESTRATEGIA=%s\n", pi_nombre_estrategia(estrategia));
         printf("N=%ld\n", N);
         printf("P=%d\n", P);
+        printf("MAQUINAS=%d\n", maquinas);
         printf("SEMILLA=%llu\n", (unsigned long long)semilla);
         printf("N_LOCAL=%ld\n", res.N_local);
         printf("HITS_LOCAL=%ld\n", res.hits_locales);
@@ -162,6 +235,7 @@ static int modo_corrida(pi_algoritmo algoritmo, pi_estrategia estrategia,
         free(pis);
         free(hits);
         free(n_local);
+        free(hosts);
     }
     return 0;
 }
@@ -319,6 +393,12 @@ int main(int argc, char **argv) {
         if (rank == 0) uso(argv[0]);
         MPI_Finalize();
         return 1;
+    }
+
+    if (strcmp(argv[1], "nodos") == 0) {
+        modo_nodos(MPI_COMM_WORLD);
+        MPI_Finalize();
+        return 0;
     }
 
     int es_validar = (strcmp(argv[1], "validar") == 0);

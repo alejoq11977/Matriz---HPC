@@ -86,7 +86,15 @@ fi
 
 MPIRUN_OPTS=${MPIRUN_OPTS:-}
 if [ -n "$HOSTFILE" ]; then
-    MPIRUN_OPTS="$MPIRUN_OPTS --hostfile $HOSTFILE"
+    # Nunca pasar --hostfile dos veces: Open MPI junta los dos valores con
+    # una coma y trata la cadena entera como un unico archivo, que no
+    # existe. Ante ese fallo mpirun NO aborta: sigue y lanza todos los
+    # procesos en la maquina local, y el speedup que se mide deja de ser de
+    # memoria distribuida sin que nada lo indique.
+    case "$MPIRUN_OPTS" in
+        *--hostfile*) ;;
+        *) MPIRUN_OPTS="$MPIRUN_OPTS --hostfile $HOSTFILE" ;;
+    esac
 fi
 
 echo "================================================================"
@@ -167,7 +175,7 @@ echo "[3/5] Barrido de desempeno..."
 # La marca de tiempo permite detectar deriva: si el cluster se degrada a lo
 # largo del barrido (creditos de computo agotados), el orden de las corridas
 # y su hora lo delatan.
-echo "algoritmo,estrategia,N,P,run,tiempo,tiempo_compute,tiempo_reduce,tiempo_iniciar,pi_est,aciertos,z_score,pi_rank_desv,marca_tiempo" > "$RAW"
+echo "algoritmo,estrategia,N,P,run,tiempo,tiempo_compute,tiempo_reduce,tiempo_iniciar,pi_est,aciertos,z_score,pi_rank_desv,marca_tiempo,maquinas" > "$RAW"
 
 correr() {
     # correr <algoritmo> <estrategia> <N> <P> <rep>
@@ -187,7 +195,7 @@ correr() {
         return 1
     fi
     get() { echo "$salida" | grep "^$1=" | cut -d= -f2; }
-    echo "$alg,$est,$n,$p,$rep,$(get TIEMPO),$(get TIEMPO_COMPUTO),$(get TIEMPO_REDUCE),$(get TIEMPO_INICIAR),$(get PI_EST),$(get HITS_TOTAL),$(get Z_SCORE),$(get PI_RANK_DESV),$(date +%s)" >> "$RAW"
+    echo "$alg,$est,$n,$p,$rep,$(get TIEMPO),$(get TIEMPO_COMPUTO),$(get TIEMPO_REDUCE),$(get TIEMPO_INICIAR),$(get PI_EST),$(get HITS_TOTAL),$(get Z_SCORE),$(get PI_RANK_DESV),$(date +%s),$(get MAQUINAS)" >> "$RAW"
 }
 
 for alg in $ALGORITMOS; do
