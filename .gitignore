@@ -40,3 +40,4 @@ __pycache__/
 
 # Paquetes de resultados entregados (contienen el directorio resultados completo)
 mc_resultados_2.tar.gz
+mc_mpi_resultados_3.tar.gz
