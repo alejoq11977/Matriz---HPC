@@ -1,4 +1,5 @@
 #include <mpi.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -79,12 +80,61 @@ static unsigned long long checksum_matriz(const int *C, int N) {
     return s;
 }
 
+// Modo nodos: informa en que maquina corre cada rango y cuantas maquinas
+// distintas intervienen. Sirve para comprobar que el archivo de maquinas se
+// esta usando: si todos los procesos caen en el mismo nodo, el speedup medido
+// no es de memoria distribuida sino de memoria compartida.
+static int modo_nodos(MPI_Comm comm) {
+    int rank, P;
+    MPI_Comm_rank(comm, &rank);
+    MPI_Comm_size(comm, &P);
+
+    char host[256];
+    if (gethostname(host, sizeof(host)) != 0) {
+        snprintf(host, sizeof(host), "desconocido");
+    }
+
+    char *todos = NULL;
+    if (rank == 0) {
+        todos = malloc((size_t)P * sizeof(host));
+    }
+    MPI_Gather(host, (int)sizeof(host), MPI_CHAR, todos, (int)sizeof(host),
+               MPI_CHAR, 0, comm);
+
+    if (rank == 0) {
+        int distintos = 0;
+        for (int r = 0; r < P; r++) {
+            const char *h = todos + (size_t)r * sizeof(host);
+            int visto = 0;
+            for (int q = 0; q < r; q++) {
+                if (strcmp(h, todos + (size_t)q * sizeof(host)) == 0) {
+                    visto = 1;
+                    break;
+                }
+            }
+            if (!visto) distintos++;
+        }
+        printf("NODOS=%d\n", distintos);
+        for (int r = 0; r < P; r++) {
+            printf("HOST_RANK_%d=%s\n", r, todos + (size_t)r * sizeof(host));
+        }
+        free(todos);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     MPI_Init(&argc, &argv);
 
     int rank = 0, size = 1;
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &size);
+
+    if (argc >= 2 && strcmp(argv[1], "nodos") == 0) {
+        modo_nodos(MPI_COMM_WORLD);
+        MPI_Finalize();
+        return 0;
+    }
 
     if (argc < 3) {
         if (rank == 0) {

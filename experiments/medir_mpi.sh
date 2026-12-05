@@ -76,7 +76,15 @@ fi
 # Opciones extra del lanzador (para el cluster se pasan por la variable MPIRUN).
 MPIRUN_OPTS=${MPIRUN_OPTS:-}
 if [ -n "$HOSTFILE" ]; then
-    MPIRUN_OPTS="$MPIRUN_OPTS --hostfile $HOSTFILE"
+    # Nunca pasar --hostfile dos veces: Open MPI junta los dos valores con
+    # una coma y trata la cadena entera como un unico archivo, que no
+    # existe. Ante ese fallo mpirun NO aborta: sigue y lanza todos los
+    # procesos en la maquina local, y el speedup medido deja de ser de
+    # memoria distribuida sin que nada lo indique.
+    case "$MPIRUN_OPTS" in
+        *--hostfile*) ;;
+        *) MPIRUN_OPTS="$MPIRUN_OPTS --hostfile $HOSTFILE" ;;
+    esac
 fi
 
 echo "================================================================"
