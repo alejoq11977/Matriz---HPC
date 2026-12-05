@@ -57,10 +57,24 @@ que se miden, pero es mejor que llegue al final.
 2b. UNA COMPROBACION PREVIA (nueva, importante)
 --------------------------------------------------------------------
 
-El script, antes de lanzar el barrido, comprueba que el binario se pueda
-ejecutar en mas de una maquina. Tarda dos segundos y ahorta un fallo de
-media hora.
+El script, antes de lanzar el barrido, hace dos comprobaciones, y ambas
+tardan dos segundos:
 
+  1. Que el binario se pueda ejecutar en mas de una maquina.
+  2. Que los procesos se repartan de verdad entre las maquinas.
+
+La segunda es la importante. Si el archivo de maquinas no se esta usando,
+mpirun NO avisa: lanza todos los procesos en la maquina maestra y el
+barrido se completa con normalidad, con tiempos consistentes y con la
+validacion en VALIDO. Pero el speedup que se mide es de memoria
+compartida, no de memoria distribuida, y el resultado no sirve para nada.
+
+Por eso el script cuenta en cuantas maquinas distintas corrieron los
+procesos y, si no son varias, para y lo dice. Si eso pasa, hay que clonar
+el repositorio de nuevo (para tomar la version corregida) y reintentar.
+
+Si la primera comprobacion falla, el script imprime el error de mpirun y
+para. Lo mas probable es este mensaje:
 Si esa comprobacion falla, el script imprime el error de mpirun y para.
 Lo mas probable es este mensaje:
 
