@@ -44,11 +44,13 @@ Con el caso de estudio 2 se puede aislar la causa, porque allí el paralelismo t
 
 La diferencia entre $4.56\times$ y $1.06\times$ no es la diferencia entre OpenMP y MPI. Es la diferencia entre tener ocho núcleos físicos y tener uno. \textbf{El modelo de programación no aparece en el resultado}; lo que aparece es la capacidad del hardware.
 
-Y hay una segunda comparación posible, que es la que hace el experimento de forma directa: el mismo programa, la misma máquina, distinto número de núcleos disponibles. Es lo que permite separar el efecto del modelo de paralelismo del efecto de la saturación.
+Y hay una segunda comparación, que es la que hace el experimento de forma directa y que la tabla~\ref{tab:comparacion-maquinas} recoge: \textbf{el mismo programa, el mismo número de procesos, dos máquinas con distinto número de núcleos disponibles}. Con cuatro procesos, el dartboard tarda 5.73\,s en el clúster y 0.85\,s en el equipo local, y el speedup pasa de $1.06\times$ a $3.31\times$. Con Buffon, de $1.30\times$ a $2.35\times$. La única diferencia entre las dos columnas es el número de núcleos físicos disponibles, de modo que la comparación separa el efecto del modelo de paralelismo del efecto de la saturación del hardware.
+
+El escalamiento en el equipo local tiene además una forma irregular que merece una explicación, porque es la firma de su microarquitectura: el i5-12450HX es \emph{hibrido}, con cuatro núcleos grandes y cuatro pequeños, y el planificador reparte los procesos entre ellos. El speedup crece hasta $P = 4$ (los cuatro núcleos grandes) y luego baja, porque a partir de ahí hay que usar los núcleos pequeños, que son más lentos. Es el mismo mecanismo del caso de estudio 2, que también sufrió esa irregularidad, y vuelve a señalar lo mismo: por encima de la capacidad real de la máquina, añadir procesos se paga.
 
 \subsection{El costo fijo de cada corrida}
 
-Aun con un solo núcleo, el paralelismo no es gratis en todos los sentidos. El tiempo de inicialización de MPI crece de forma notable con el número de procesos: de 37\,ms con un proceso a 215\,ms con nueve. Son unos 22\,ms por proceso adicional, y ese costo no se reparte: es la partida, y por eso las corridas pequeñas (con $N = 10^7$) son las que peor el speedup global muestran.
+Aun con un solo núcleo, el paralelismo no es gratis en todos los sentidos. El tiempo de inicialización de MPI crece de forma notable con el número de procesos: de 37\,ms con un proceso a 215\,ms con nueve. Son unos 22\,ms por proceso adicional, y ese costo no se reparte: es la partida, y por eso las corridas pequeñas (con $N = 10^7$) son las que peor lucen, con speedups que en el dartboard incluso bajan de uno.
 
 \subsection{La estrategia de replicación: el tiempo no baja, la precisión sí}
 

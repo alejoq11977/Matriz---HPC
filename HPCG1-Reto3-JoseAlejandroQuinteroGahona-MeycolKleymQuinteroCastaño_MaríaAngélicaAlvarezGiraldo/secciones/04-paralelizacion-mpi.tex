@@ -91,6 +91,8 @@ De la tabla se derivan dos predicciones concretas:
     \item \textbf{A partir de $P = 8$} hay más procesos que procesadores: tres procesos compiten por dos vCPU en dos de las máquinas. El paralelismo deja de ser gratis y el speedup debería aplanarse y el tiempo total empeorar respecto del caso $P = 6$.
 \end{enumerate}
 
+Estas dos predicciones son el marco con el que se leen los resultados del capítulo 7, y hay que decir desde ya que \emph{no se cumplieron}: la medición, en definitiva, no se repartió entre las máquinas, de modo que los procesos compitieron por un único núcleo físico desde el principio. La sección~\ref{sec:diseno} explica cómo se descubrió eso y la sección~\ref{sec:analisis} desarrolla el modelo que explica los números medidos. El caso es una lección sobre el diseño experimental: una predicción que se hace sobre la infraestructura solo se comprueba si se mide dónde corre cada proceso.
+
 \subsection{Opciones descartadas, y por qué}
 
 \paragraph{OpenMP dentro de cada rango de MPI (modelo híbrido).} Se podría lanzar un rango de MPI con varios hilos de OpenMP, para usar los dos procesadores de cada máquina. Se descarta por dos razones. La primera es de recursos: con 8 rangos y 2 hilos cada uno habría 16 hilos sobre 6 vCPU, peor saturación que la del modelo plano. La segunda, y más interesante, es que \textbf{el híbrido reintroduce el problema del Reto 2}: al compartir memoria entre los hilos de un rango, el estado del generador vuelve a poder compartirse, y con él la pérdida de paralelismo que el Reto 2 midió como $3.8\times$. En MPI puro ese problema desaparece por construcción, y esa es una de las razones para preferir el modelo plano.

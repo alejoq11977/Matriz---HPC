@@ -72,6 +72,13 @@ La tabla~\ref{tab:comparacion-maquinas} repite la comparación clave en las dos 
 \label{tab:comparacion-maquinas}
 \end{table}
 
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.98\textwidth]{figuras/mc_mpi_speedup_local.png}
+\caption{La misma medición en el equipo local, que tiene ocho núcleos físicos en lugar de uno. El speedup llega a $3.31\times$ con cuatro procesos, frente al $1.06\times$ del clúster: la diferencia entre las dos figuras es el número de núcleos disponibles y no el modelo de paralelismo.}
+\label{fig:mpi-speedup-local}
+\end{figure}
+
 \subsection{El costo de la comunicación}
 
 La tabla~\ref{tab:costo} desglosa el tiempo medido en las dos fases de la corrida paralela, para el tamaño de muestra mayor.

@@ -213,4 +213,14 @@ for nombre in ['mc_mpi_speedup.png', 'mc_mpi_comunicacion.png',
         shutil.copy2(origen, f'{FIGURAS}/{nombre}')
         print(f"  -> {FIGURAS}/{nombre}")
 
+# Las figuras de la medicion local, con sufijo para no pisar las del cluster.
+LOCAL_DIR = os.path.dirname(RAW_LOCAL) or '.'
+for nombre in ['mc_mpi_speedup.png', 'mc_mpi_comunicacion.png',
+               'mc_mpi_precision.png']:
+    origen = f'{LOCAL_DIR}/{nombre}'
+    if os.path.exists(origen):
+        destino = f"{FIGURAS}/{nombre[:-4]}_local.png"
+        shutil.copy2(origen, destino)
+        print(f"  -> {destino}")
+
 print("Listo.")
